@@ -8,7 +8,7 @@ The phone app for two people who share their meals, served by GitHub Pages from 
 - **Today.** The five moments of the day. The next one is the blue tile, with your own grams. One tap says "had it"; another opens the dish (portions for two, a tip for the cook, the full method) or swaps it.
 - **The week is proposed, never imposed.** The app fills the week from the dish library and keeps the balance (red meat, fish, legumes, one social dinner). Change any dish; picking one that is planned on another day swaps the two days, so the shopping stays the same.
 - **Shop.** The next two trips, shop by shop, computed from the dishes that are on the menu. Plus the cupboard and the monthly Iranian shop.
-- **Gym.** The next session of A → B → C, the daily walking, and the rest folded away.
+- **Move.** The workout as it is really done, one tap for "trained today", how many this week, and the daily walking.
 - **Guide.** The six rules and the life rules (social dinner, parties, travel, office day).
 
 No calories on screen: the arithmetic lives in the data and the tests.
@@ -20,7 +20,7 @@ data/foods.py      kcal, protein, fibre per 100 g (source: L = label, N = NEVO, 
 data/dishes.py     the dish library: moments, dishes, week counters, shopping trips   ← the menu lives here
 data/recipes.py    the full method per dish
 data/products.py   packs, aisles, shops, cupboard, Iranian shop
-data/guide.md      the Guide tab            data/training.md   the Gym tab
+data/guide.md      the Guide tab            data/training.md   the Move tab
 data/sync.py       the address of the shared database (empty = each phone on its own)
 fitclub/calc.py    totals per dish and the day band of a free-choice menu
 fitclub/render.py  data → index.html (data, fonts, CSS and JS inline; nothing loads from outside)
@@ -53,13 +53,19 @@ Rules for whoever edits the data:
 - Shops are generic labels (butcher, baker, fish shop, AH, Iranian shop). This repository is public: no shop names, addresses or health details.
 - `data/training.md` and `data/guide.md` are the app's own short copies. Update them when the plan changes.
 
+## Change the workout
+
+`data/training.md` is the Move tab. At the top, between two `---` lines: `week: 2-3` (how many workouts a week) and, while it is a stand-in, `status: sample`.
+
+Under `## Workout`, each `### Name — one line about it` followed by a table (step | how much | note) is one workout. With one workout the screen shows it and a "Trained today" button; with several the app takes them in turn. Text after a table is shown under it. `## Every day` is the walking card, and any other `##` section becomes a fold at the bottom.
+
 ## On the phones
 
-Each phone asks once whose it is. Picks, ticks and the gym log are stored on the phone (`localStorage`, key `fc5`) and weeks older than six weeks are dropped.
+Each phone asks once whose it is. Picks, ticks and the workout log are stored on the phone (`localStorage`, key `fc5`) and weeks older than six weeks are dropped.
 
 ### Both phones, one menu
 
-With `SYNC_URL` set in `data/sync.py`, the Guide tab gets a "Both phones" block. One phone starts sharing and shows a household code (five words and a number); the other phone types it in once. From then on the dishes picked, the shopping ticks, the "had it" ticks and the gym dates are the same on both.
+With `SYNC_URL` set in `data/sync.py`, the Guide tab gets a "Both phones" block. One phone starts sharing and shows a household code (five words and a number); the other phone types it in once. From then on the dishes picked, the shopping ticks, the "had it" ticks and the workout dates are the same on both.
 
 - The store is a Firebase Realtime Database, reached with plain REST and its event stream. No SDK, nothing else loads from outside.
 - Local first: a change shows at once and waits in a queue (`fc5q`) until there is a connection, so the list works in a shop with no signal.

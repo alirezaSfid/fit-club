@@ -3,7 +3,7 @@
      who    0 = Alireza, 1 = Ana (whose phone this is)
      view   portions shown on a dish: "both", 0 or 1
      weeks  { "<Saturday date>": { plan: [7 × {moment: dishId}], done: {who: {"day:moment": "y" | "x"}}, shop: {tripId: {food: true}} } }
-     gym    { who: { next: "A", log: ["YYYY-MM-DD", …] } }
+     gym    { who: { next: "<workout name>", log: ["YYYY-MM-DD", …] } }   the workouts done (the Move tab)
      home   the household code, once the two phones share (see sync.js). weeks and gym are the shared part. */
 'use strict';
 const E = makeEngine(DATA);
@@ -21,7 +21,11 @@ if (S.who !== 0 && S.who !== 1) S.who = null;
 if (S.view !== 0 && S.view !== 1) S.view = 'both';
 S.weeks = S.weeks || {};
 S.gym = S.gym || {};
-function gym() { const g = S.gym[me()] || (S.gym[me()] = {}); g.next = g.next || DATA.gym.days[0].id; g.log = g.log || []; return g; }
+function gym() {
+  const g = S.gym[me()] || (S.gym[me()] = {});
+  if (!DATA.gym.days.some(d => d.id === g.next)) g.next = DATA.gym.days[0].id;
+  g.log = g.log || []; return g;
+}
 function save() {
   const keep = E.addDays(todayStr(), -42);
   Object.keys(S.weeks).forEach(k => { if (k < keep) delete S.weeks[k]; });
@@ -200,25 +204,26 @@ function viewShop() {
   return h;
 }
 
-/* ---------- Gym ---------- */
-function viewGym() {
-  const G = DATA.gym, my = gym(), t = todayStr(), wk = E.weekOf(t), doneToday = my.log.indexOf(t) >= 0;
-  const shown = gymPeek || my.next, ses = G.days.find(d => d.id === shown) || G.days[0];
-  const n = my.log.filter(d => d >= wk).length;
-  let h = '<header class="top"><div><p class="eyebrow">Three evenings a week · A → B → C</p><h1>' + (doneToday && !gymPeek ? 'Done for today' : 'Day ' + esc(ses.id)) + '</h1></div></header>';
-  h += '<div class="seg" role="group" aria-label="Session">' + G.days.map(d => '<button data-act="peek" data-id="' + d.id + '" class="' + (d.id === shown ? 'on' : '') + '">Day ' + d.id + (d.id === my.next ? ' · next' : '') + '</button>').join('') + '</div>';
-  h += '<section class="session"><p class="lede">' + esc(ses.title) + '</p><ol>' + ses.rows.map(r => {
-    const pair = / — superset —/.test(r[0]), name = r[0].replace(' — superset —', ''), sets = r[1] === '—' ? '' : r[1];
-    const rest = pair ? '<span class="pair">Superset with the next one</span> · rest ' + esc(r[2]) + ' after it' : r[2] === 'after pair' ? 'rest after the pair' : r[2] && r[2] !== '—' ? 'rest ' + esc(r[2]) : '';
-    return '<li><span class="ex">' + esc(name) + '</span><span class="sets">' + esc(sets) + '</span>' + (rest ? '<small>' + rest + '</small>' : '') + '</li>';
-  }).join('') + '</ol>' +
-    (ses.finisher ? '<p class="finisher"><b>Then cardio.</b> ' + esc(ses.finisher.charAt(0).toUpperCase() + ses.finisher.slice(1)) + '</p>' : '') + '</section>';
+/* ---------- Move ---------- */
+function viewMove() {
+  const G = DATA.gym, my = gym(), t = todayStr(), wk = E.weekOf(t), doneToday = my.log.indexOf(t) >= 0, many = G.days.length > 1;
+  const shown = many && gymPeek || my.next, ses = G.days.find(d => d.id === shown) || G.days[0];
+  const n = my.log.filter(d => d >= wk).length, lo = G.week[0], hi = G.week[1];
+  let h = '<header class="top"><div><p class="eyebrow">' + (lo === hi ? hi : lo + ' or ' + hi) + ' times a week</p><h1>' + (doneToday && shown === my.next ? 'Done for today' : esc(ses.id)) + '</h1></div></header>';
+  if (G.sample) h += '<p class="ribbon">Stand-in: what you do now. Your new routine is on its way.</p>';
+  if (many) h += '<div class="seg" role="group" aria-label="Workout">' + G.days.map(d => '<button data-act="peek" data-id="' + esc(d.id) + '" class="' + (d.id === shown ? 'on' : '') + '">' + esc(d.id) + (d.id === my.next ? ' · next' : '') + '</button>').join('') + '</div>';
+  h += '<section class="session">' + (ses.title ? '<p class="lede">' + esc(ses.title) + '</p>' : '') + '<ol>' + ses.rows.map(r =>
+    '<li><span class="ex">' + esc(r[0]) + '</span><span class="sets">' + esc(r[1] === '—' ? '' : r[1]) + '</span>' + (r[2] && r[2] !== '—' ? '<small>' + esc(r[2]) + '</small>' : '') + '</li>').join('') + '</ol>' +
+    (ses.after ? '<div class="finisher">' + ses.after + '</div>' : '') + '</section>';
   if (shown === my.next) h += doneToday ? '<button class="btn line wide" data-act="gymundo">Trained today · undo</button>'
-    : '<button class="btn solid wide" data-act="gymdone">' + CHECK + 'Done. Next time is Day ' + esc(nextGym(ses.id)) + '</button>';
-  h += '<p class="quiet">This week: ' + n + ' of 3 sessions.</p>';
+    : '<button class="btn solid wide" data-act="gymdone">' + CHECK + (many ? 'Done. Next time is ' + esc(nextGym(ses.id)) : 'Trained today') + '</button>';
+  let dots = ''; for (let i = 0; i < Math.max(hi, n); i++) dots += '<i class="' + (i < n ? 'on' : '') + '"></i>';
+  const word = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
+  h += '<p class="sofar"><span class="dots' + (n >= lo ? ' ok' : '') + '">' + dots + '</span>This week: ' + n + (n === 1 ? ' workout' : ' workouts') + '.' +
+    (lo < hi ? ' ' + word[lo] + ' is good, ' + word[hi].toLowerCase() + ' is great.' : '') + '</p>';
   h += '<section class="prose card"><h2>Every day</h2>' + G.daily + '</section>';
-  h += '<section class="folds"><details><summary>How a session runs</summary><div class="prose">' + G.intro + '</div></details>' +
-    G.more.map(s => '<details><summary>' + esc(s.title) + '</summary><div class="prose">' + s.html + '</div></details>').join('') + '</section>';
+  const folds = (G.intro ? [{ title: 'How a workout runs', html: G.intro }] : []).concat(G.more);
+  if (folds.length) h += '<section class="folds">' + folds.map(s => '<details><summary>' + esc(s.title) + '</summary><div class="prose">' + s.html + '</div></details>').join('') + '</section>';
   return h;
 }
 function nextGym(id) { const ids = DATA.gym.days.map(d => d.id); return ids[(ids.indexOf(id) + 1) % ids.length]; }
@@ -303,7 +308,7 @@ function sheetWho() {
 function draw(keepScroll) {
   const y = MAIN.scrollTop;
   MAIN.className = tab;
-  MAIN.innerHTML = '<div class="page">' + (tab === 'today' ? viewToday() : tab === 'shop' ? viewShop() : tab === 'gym' ? viewGym() : viewGuide()) + '</div>';
+  MAIN.innerHTML = '<div class="page">' + (tab === 'today' ? viewToday() : tab === 'shop' ? viewShop() : tab === 'move' ? viewMove() : viewGuide()) + '</div>';
   MAIN.scrollTop = keepScroll ? y : (POS[tab] || 0);
   document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
 }

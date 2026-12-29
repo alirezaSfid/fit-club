@@ -169,7 +169,7 @@ summary span{margin-left:auto;font-weight:500;color:var(--muted);font-size:.86re
 .it.got .it-txt{opacity:.45;text-decoration:line-through}
 .it.plain{min-height:48px}
 
-/* ---- gym ---- */
+/* ---- move ---- */
 .session{background:var(--card);border-radius:var(--r);box-shadow:var(--shade);padding:14px 0 0}
 .session .lede{padding:0 14px 10px;font-size:.86rem}
 .session li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:11px 14px;border-top:1px solid var(--line);align-items:baseline}
@@ -178,6 +178,11 @@ summary span{margin-left:auto;font-weight:500;color:var(--muted);font-size:.86re
 .session small{grid-column:1/-1;color:var(--muted);font-size:.8rem}
 .session .pair{color:var(--lapis);font-weight:700}
 .finisher{border-top:1px solid var(--line);padding:12px 14px;background:var(--note);color:var(--note-ink);border-radius:0 0 var(--r) var(--r);font-size:.9rem}
+.finisher p{margin:0}
+.session ol:last-child li:last-child{padding-bottom:14px}
+.sofar{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:var(--muted);font-size:.86rem}
+.sofar .dots{flex:none}
+.sofar .dots i{width:14px;height:14px}
 
 /* ---- text blocks ---- */
 .card{background:var(--card);border-radius:var(--r);box-shadow:var(--shade);padding:16px}

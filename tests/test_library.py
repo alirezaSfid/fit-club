@@ -134,3 +134,10 @@ def test_the_sample_is_labelled_as_a_sample():
     """While the library is a sample, the page must say so."""
     from fitclub.render import app_data
     assert app_data()["sample"] == (not FINAL)
+
+
+def test_the_move_tab_has_a_workout_and_a_week_target():
+    from fitclub.render import training
+    t = training()
+    assert t["days"] and all(d["id"] and d["rows"] for d in t["days"])
+    assert 1 <= t["week"][0] <= t["week"][1] <= 7

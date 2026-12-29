@@ -60,23 +60,33 @@ def sections(path):
     return out
 
 
-def gym():
-    """data/training.md → the daily card, the three sessions as data, and the rest as readable sections."""
-    secs = dict(sections("data/training.md"))
-    order = [t for t, _ in sections("data/training.md")]
-    intro, days = [], []
-    for block in re.split(r"(?m)^### ", secs["Sessions"]):
-        if not block.startswith("Day "):
-            intro.append(block.strip())
-            continue
+def front(path):
+    """The settings at the top of a markdown file: `key: value` lines between two --- lines."""
+    m = re.match(r"---\n(.*?)\n---\n", (ROOT / path).read_text(), re.S)
+    return {k.strip(): v.strip() for k, _, v in (line.partition(":") for line in (m.group(1).splitlines() if m else [])) if v}
+
+
+def training():
+    """data/training.md → the daily card, the workouts as data, and the rest as readable sections.
+    Under "## Workout", every "### Name — one line" block with a table (step | how much | note) is one workout;
+    with more than one the app takes them in turn. Text before the first block and after a table is shown as written."""
+    meta, secs = front("data/training.md"), sections("data/training.md")
+    by = dict(secs)
+    blocks = re.split(r"(?m)^### ", by["Workout"])
+    days = []
+    for block in blocks[1:]:
         head, _, rest = block.partition("\n")
-        key, _, title = head.partition(" — ")
-        rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in rest.splitlines()
-                if line.startswith("|") and not set(line) <= set("|-: ")][1:]
-        fin = re.search(r"\*\*Cardio finisher:\*\*\s*(.+)", rest)
-        days.append(dict(id=key.replace("Day ", ""), title=title.strip(), rows=rows, finisher=fin.group(1).strip() if fin else ""))
-    return dict(daily=md(secs["Every day"]), intro=md("\n\n".join(intro)), days=days,
-                more=[dict(title=t, html=md(secs[t])) for t in order if t not in ("Every day", "Sessions")])
+        name, _, line = head.partition(" — ")
+        lines = rest.splitlines()
+        rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in lines if l.startswith("|") and not set(l) <= set("|-: ")][1:]
+        after = "\n".join(l for l in lines if not l.startswith("|")).strip()
+        days.append(dict(id=name.strip(), title=line.strip(), rows=[(r + ["", ""])[:3] for r in rows], after=md(after) if after else ""))
+    lo, _, hi = meta.get("week", "3").partition("-")
+    week = [int(lo), int(hi or lo)]
+    if not days or len({d["id"] for d in days}) != len(days) or not all(d["rows"] for d in days) or not 1 <= week[0] <= week[1] <= 7:
+        raise SystemExit("data/training.md needs a 'week: 2-3' line and at least one '### Name' workout with a table under '## Workout'")
+    return dict(sample=meta.get("status") == "sample", week=week, daily=md(by["Every day"]), intro=md(blocks[0].strip()) if blocks[0].strip() else "",
+                days=days, more=[dict(title=t, html=md(b)) for t, b in secs if t not in ("Every day", "Workout")])
 
 
 def app_data():
@@ -109,7 +119,7 @@ def app_data():
         foods=foods, shops=[dict(id=s, label=SHOP_LABELS.get(s, s)) for s in SHOPS], aisles=AISLES,
         pantry=[dict(name=f, pack=lab) for f, (_g, lab) in PANTRY.items() if f in used and f != "Berberis (zereshk)"],
         persian=[dict(name=a, use=b, buy=c) for a, b, c in PERSIAN], spices=SPICES,
-        gym=gym(), guide=[dict(title=t, html=md(b)) for t, b in sections("data/guide.md")], sync=dict(url=SYNC_URL))
+        gym=training(), guide=[dict(title=t, html=md(b)) for t, b in sections("data/guide.md")], sync=dict(url=SYNC_URL))
 
 
 def build():
