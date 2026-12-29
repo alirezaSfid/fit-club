@@ -223,7 +223,7 @@ function viewMove() {
   h += '<div class="mweek" role="img" aria-label="This week: ' + esc(said) + '">' + strip + '</div><p class="quiet">' + esc(said) + '</p>';
   G.days.forEach((ses, k) => {
     const on = my[t] === ses.id;
-    h += '<section class="session"><h2><i class="key ' + (k ? 'other' : 'main') + '"></i>' + esc(ses.id) + '</h2>' + (ses.title ? '<p class="lede">' + esc(ses.title) + '</p>' : '') +
+    h += '<section class="session"><h2><i class="kind ' + (k ? 'other' : 'main') + '"></i>' + esc(ses.id) + '</h2>' + (ses.title ? '<p class="lede">' + esc(ses.title) + '</p>' : '') +
       '<ol>' + ses.rows.map(r => '<li><span class="ex">' + esc(r[0]) + '</span><span class="sets">' + esc(r[1] === '—' ? '' : r[1]) + '</span>' +
         (r[2] && r[2] !== '—' ? '<small>' + esc(r[2]) + '</small>' : '') + '</li>').join('') + '</ol>' +
       (ses.after ? '<div class="finisher">' + ses.after + '</div>' : '') +
