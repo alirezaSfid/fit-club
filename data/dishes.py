@@ -28,6 +28,7 @@ A dish
   tags      "skyr" (skyr is the main thing, at most one such dish a day), "social", "treat"
             red meat, fish and legumes are derived from the foods, never typed
   suits     "weekend" or "workday": the proposal follows it, the picker still offers the dish
+            (a dinner with fresh fish is "weekend": the fish shop is a Saturday stop)
   days      offered on these days only, e.g. ("Sunday",)
   cook      "sunday": a slow dish made in the Sunday cook-up; it is bought on Saturday whatever day it is eaten
   ahead     what to do the evening before
@@ -61,10 +62,12 @@ FOOD_TAGS = {
 #   max_week / min_week  dishes per week          max_day  dishes per day
 #   max_grams            raw grams per week, per client (Alireza, Ana)
 #   show                 False = a rule the picker enforces without a counter on screen
+#   plan_dinners         the proposal plans at most this many dinners with the tag, so the favourites keep their
+#                        evenings; the rest of the week's minimum comes from the other moments (the legume TV snacks)
 COUNTERS = [
     dict(tag="red_meat", label="Red meat", max_week=3, max_grams=(300, 300), show=True),
     dict(tag="fish", label="Fish", min_week=1, show=True),
-    dict(tag="legumes", label="Legumes", min_week=4, max_day=1, show=True),
+    dict(tag="legumes", label="Legumes", min_week=4, max_day=1, plan_dinners=2, show=True),
     dict(tag="social", label="Social dinner", max_week=1, show=True),
     dict(tag="skyr", label="Skyr", max_day=1, show=False),
 ]
@@ -230,12 +233,12 @@ D("tacos", "dinner", "Chicken tacos",
   tip="Tortillas: the flour, a pinch of salt, the oil and warm water. Rest 15 minutes, roll thin, 1 minute a side in a dry hot pan.")
 D("mahi", "dinner", "Sabzi polo ba mahi",
   [("Zalm, zeebaars of dorade", 205, 120), ("Basmati volkoren (dry)", 48, 30), ("Sabzi (diepvries)", 80, 60), ("Olijfolie", 3, 2), ("Sla", 100, 100), ("Tomaat", 100, 100)],
-  fa="سبزی‌پلو با ماهی", icon="🐟", about="Herb rice with the best fish of the day: sea bass, sea bream or salmon.",
+  fa="سبزی‌پلو با ماهی", suits="weekend", icon="🐟", about="Herb rice with the best fish of the day: sea bass, sea bream or salmon.",
   tip="Turmeric, lemon and garlic on the fish. Skin side down in a hot pan until crisp, then one minute on the other side.")
 D("fish-chips", "dinner", "White fish with crisp potatoes",
   [("Witvis (kabeljauw, heek, schelvis)", 260, 160), ("Aardappel", 330, 200), ("Olijfolie", 12, 7), ("Tarwebloem", 10, 6),
    ("Sla", 100, 100), ("Komkommer", 100, 100)],
-  icon="🍋", about="Cod, hake or haddock in a thin golden crust, air-fryer potatoes, lemon, capers and dill.",
+  suits="weekend", icon="🍋", about="Cod, hake or haddock in a thin golden crust, air-fryer potatoes, lemon, capers and dill.",
   tip="Dust the fish with the flour only just before it goes into the pan.")
 D("tuna-pasta", "dinner", "Pasta with tuna, tomato and lemon",
   [("Tonijn in water (tin, drained)", 200, 136), ("Volkoren pasta (dry)", 68, 35), ("Passata", 300, 200), ("Ui", 40, 30), ("Olijfolie", 8, 5), ("Sla", 150, 150)],

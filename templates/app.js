@@ -169,6 +169,7 @@ function upcomingTrips() {            // the next two trips from today, in the o
   [wk, E.addDays(wk, 7)].forEach(k => DATA.trips.forEach(tr => { const date = E.addDays(k, tr.day); if (date >= t) out.push({ wk: k, trip: tr, date: date }); }));
   return out.slice(0, 2);
 }
+function listDays(days) { const n = days.map(d => DATA.days[d]); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; }
 function viewShop() {
   const trips = upcomingTrips(), pantry = shopSel >= trips.length;
   let h = '<header class="top"><div><p class="eyebrow">' + (pantry ? 'Only when it runs out' : esc(longDate(trips[shopSel].date))) + '</p><h1>' + (pantry ? 'Pantry' : 'Shopping') + '</h1></div></header>';
@@ -193,7 +194,7 @@ function viewShop() {
     lastShop = g.shop;
     g.items.forEach(it => {
       h += '<li><button class="it' + (ticks[it.food] ? ' got' : '') + '" data-act="buy" data-f="' + esc(it.food) + '" aria-pressed="' + !!ticks[it.food] + '"><span class="box">' + CHECK + '</span>' +
-        '<span class="it-txt"><b>' + esc(foodName(it.food)) + '</b><em>' + esc(it.buy) + '</em><small>' + esc(it.hint || it.dishes.join(', ')) + '</small></span></button></li>';
+        '<span class="it-txt"><b>' + esc(foodName(it.food)) + '</b><em>' + esc(it.buy) + '</em><small>' + esc(it.hint || it.dishes.join(', ')) + (it.keep.length ? ' · <b>' + (it.soon ? 'freeze the part for ' : 'freeze it for ') + esc(listDays(it.keep)) + '</b>' : '') + '</small></span></button></li>';
     });
     h += '</ul></section>';
   });

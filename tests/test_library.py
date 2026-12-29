@@ -2,7 +2,7 @@
 import pytest
 from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, FOOD_TAGS, STATUS, SOCIAL_DAY
 from data.foods import F
-from data.products import P, PANTRY, SHOPS, AISLES
+from data.products import P, PANTRY, SHOPS, AISLES, SHOP_TRIP
 from data.recipes import RECIPES, SAME_AS
 from fitclub.calc import dish_tot, tags, day_range, everyday, by_moment, TARGETS, ANA_FLOOR, MOMENT_IDS, PEOPLE
 
@@ -67,6 +67,7 @@ def test_tags_days_and_trips_are_spelled_right():
         assert t["day"] in DAYS and t["first"][0] in DAYS and t["last"][0] in DAYS
         assert t["first"][1] in MOMENT_IDS and t["last"][1] in MOMENT_IDS
     assert set(FOOD_TAGS) <= {c["tag"] for c in COUNTERS}
+    assert set(SHOP_TRIP) <= set(SHOPS) and set(SHOP_TRIP.values()) <= {t["id"] for t in TRIPS}
 
 
 def test_one_red_meat_dish_fits_the_weekly_grams():

@@ -21,9 +21,14 @@ for (let i = 0; i < 26; i++) {
   const need = {}, listed = {};
   for (let d = 0; d < 7; d++) for (const m of E.MOMS) { const x = E.dishAt(plan, d, m); if (x) for (const r of x.rows) if (!DATA.foods[r[0]].pantry) need[r[0]] = (need[r[0]] || 0) + r[1] + r[2]; }
   for (const t of DATA.trips) for (const g of E.shopping(plan, t.id)) for (const it of g.items) listed[it.food] = (listed[it.food] || 0) + it.g;
+  const wrongTrip = [], shopTrip = {}; DATA.shops.forEach(sh => { if (sh.trip) shopTrip[sh.id] = sh.trip; });
+  for (const t of DATA.trips) for (const g of E.shopping(plan, t.id)) for (const it of g.items) { const want = shopTrip[DATA.foods[it.food].shop]; if (want && want !== t.id) wrongTrip.push(it.food); }
+  const dinners = plan.map(p => E.DISH[p.dinner]);
+  const planned = DATA.counters.map(c => dinners.filter(x => x.tags.includes(c.tag)).length);
+  const unsuited = plan.map((p, d) => E.MOMS.filter(m => { const x = E.DISH[p[m]]; return m !== 'lunch' && ((x.suits === 'weekend' && d > 1) || (x.suits === 'workday' && d < 2)); }).map(m => d + ':' + p[m])).flat();
   out.weeks.push({ wk, same: JSON.stringify(plan) === JSON.stringify(again), holes: plan.reduce((n, p) => n + E.MOMS.filter(m => !p[m]).length, 0),
     week: DATA.counters.map(c => E.countWeek(plan, c.tag)), grams: DATA.counters.map(c => c.maxGrams ? [E.gramsWeek(plan, c.tag, 0), E.gramsWeek(plan, c.tag, 1)] : null),
-    perDay, blocked, need, listed, sundayPots: plan.map((p, d) => E.MOMS.filter(m => (E.DISH[p[m]] || {}).cook === 'sunday').length ? d : -1).filter(d => d >= 0) });
+    perDay, blocked, need, listed, wrongTrip, planned, unsuited, sundayPots: plan.map((p, d) => E.MOMS.filter(m => (E.DISH[p[m]] || {}).cook === 'sunday').length ? d : -1).filter(d => d >= 0) });
   wk = E.addDays(wk, 7);
 }
 // moving the social dinner, and swapping two days
@@ -98,3 +103,19 @@ def test_swapping_two_days_keeps_both_dishes(run):
 
 def test_a_dropped_dish_is_replaced(run):
     assert run[1]["repair"] is True
+
+
+def test_one_trip_shops_are_on_their_trip_only(run):
+    assert all(not w["wrongTrip"] for w in run[1]["weeks"])
+
+
+def test_the_proposal_keeps_evenings_for_the_favourites(run):
+    data, out = run
+    for w in out["weeks"]:
+        for i, c in enumerate(data["counters"]):
+            if c.get("planDinners") is not None:
+                assert w["planned"][i] <= c["planDinners"], (w["wk"], c["tag"], w["planned"][i])
+
+
+def test_the_proposal_follows_weekend_and_workday(run):
+    assert all(not w["unsuited"] for w in run[1]["weeks"]), [w["unsuited"] for w in run[1]["weeks"] if w["unsuited"]]

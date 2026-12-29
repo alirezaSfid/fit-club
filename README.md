@@ -41,8 +41,15 @@ python build.py
 
 `data/dishes.py` has a `STATUS`:
 
-- `"sample"` (now): the November dishes, re-filed by moment so the app could be designed. Their grams were sized for one fixed week, so a free combination is **not** guaranteed to land in the day band. The app shows a "sample menu" line.
-- `"final"`: the real library. The tests then require that **any** one-dish-per-moment combination lands inside each person's day band and above the protein floor, and `build.py` refuses to build if it does not. `python build.py` prints the range per moment.
+- `"final"` (now): the real library. Every dish of a moment has the same size, so **any** one-dish-per-moment combination lands inside each person's day band and above the protein floor. The tests require it, and `build.py` refuses to build if it does not. `python build.py` prints the range per moment.
+- `"sample"`: a stand-in library for design work. The band checks are skipped and the app shows a "sample menu" line.
+
+How the proposed week follows the menu:
+
+- A counter with `plan_dinners` (legumes: 2) gets at most that many dinners in a proposed week, so the favourites keep their evenings. The rest of the week's minimum comes from the other moments, on days spread over the week.
+- `suits="weekend"` on a dinner (fresh fish) puts it on Saturday or Sunday. The picker still offers it on any day.
+- A dish with `days` is proposed on its day, whichever moment it belongs to.
+- `SHOP_TRIP` in `data/products.py` names the shops that are visited on one trip only (butcher and fish shop: Saturday). Everything from them is on that list whatever day it is eaten, and what is eaten after that trip's days says "freeze" on the list.
 
 Rules for whoever edits the data:
 
@@ -50,7 +57,7 @@ Rules for whoever edits the data:
 - Meat and fish raw, grains dry, tins drained, eggs as whole eggs (n × 55 g). Tins are used whole by the two together.
 - Red meat, fish and legumes are counted from the foods; never type those tags.
 - No legume dish at lunch.
-- Shops are generic labels (butcher, baker, fish shop, AH, Iranian shop). This repository is public: no shop names, addresses or health details.
+- Shops are generic labels (butcher, fish shop, AH, Iranian shop). This repository is public: no shop names, addresses or health details.
 - `data/training.md` and `data/guide.md` are the app's own short copies. Update them when the plan changes.
 
 ## Change the workout

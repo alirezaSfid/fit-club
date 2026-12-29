@@ -5,7 +5,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, SOCIAL_DAY, LEFTOVER_LUNCHES, FOOD_TAGS, STATUS
 from data.recipes import recipe_for
-from data.products import P, PANTRY, HINTS, PERSIAN, SPICES, AISLES, SHOPS, SHOP_LABELS
+from data.products import P, PANTRY, HINTS, PERSIAN, SPICES, AISLES, SHOPS, SHOP_LABELS, SHOP_TRIP
 from data.sync import SYNC_URL
 from fitclub.calc import tags, tag_grams, band_ok, report, PEOPLE
 
@@ -113,14 +113,14 @@ def app_data():
             days=[DAYS.index(x) for x in d["days"]] if d.get("days") else None,
             grams={tag: tag_grams(d, tag) for tag in FOOD_TAGS if tag in t}))
     counters = [dict(tag=c["tag"], label=c["label"], maxWeek=c.get("max_week"), minWeek=c.get("min_week"), maxDay=c.get("max_day"),
-                     maxGrams=list(c["max_grams"]) if c.get("max_grams") else None, show=c["show"]) for c in COUNTERS]
+                     maxGrams=list(c["max_grams"]) if c.get("max_grams") else None, planDinners=c.get("plan_dinners"), show=c["show"]) for c in COUNTERS]
     trips = [dict(id=t["id"], day=DAYS.index(t["day"]), label=t["label"], covers=t["covers"],
                   first=[DAYS.index(t["first"][0]), t["first"][1]], last=[DAYS.index(t["last"][0]), t["last"][1]]) for t in TRIPS]
     return dict(
         version=VERSION, built=datetime.date.today().isoformat(), sample=STATUS != "final", people=list(PEOPLE),
         moments=[dict(id=i, label=l, time=t, weekend=w) for i, l, t, w in MOMENTS], days=DAYS,
         dishes=dishes, counters=counters, trips=trips, socialDay=DAYS.index(SOCIAL_DAY), leftoverLunches=LEFTOVER_LUNCHES,
-        foods=foods, shops=[dict(id=s, label=SHOP_LABELS.get(s, s)) for s in SHOPS], aisles=AISLES,
+        foods=foods, shops=[dict(id=s, label=SHOP_LABELS.get(s, s), trip=SHOP_TRIP.get(s)) for s in SHOPS], aisles=AISLES,
         pantry=[dict(name=f, pack=lab) for f, (_g, lab) in PANTRY.items() if f in used and f != "Berberis (zereshk)"],
         persian=[dict(name=a, use=b, buy=c) for a, b, c in PERSIAN], spices=SPICES,
         move=training(), guide=[dict(title=t, html=md(b)) for t, b in sections("data/guide.md")], sync=dict(url=SYNC_URL))

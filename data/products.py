@@ -4,6 +4,9 @@
 # is in the project's own plan. The list is walked shop by shop, in this order:
 SHOPS = ["Butcher", "Fish shop", "AH", "Iranian shop"]
 SHOP_LABELS = {"AH": "Albert Heijn", "Iranian shop": "Iranian shop · check the freezer first"}
+# A shop that is visited on one trip only: everything from it goes on that trip's list, whatever day it is eaten.
+# What is eaten after that trip's days is marked "freeze" on the list.
+SHOP_TRIP = {"Butcher": "sat", "Fish shop": "sat"}
 P = {
  # butcher: the red meat, lean and trimmed
  "Kogelbiefstuk":("Vlees",None,"","Butcher",None),
