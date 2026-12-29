@@ -1,130 +1,348 @@
-/* fit-club v4 — rendered from DATA (built by build.py). State is per phone (localStorage), per shopping week (Sat–Fri). */
-const NOW = new Date();
-function satOf(n){const d=new Date(n);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+1)%7));return d;}
-function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-const WKEY = ymd(satOf(NOW));
-const SKEY = 'fc4:'+WKEY;
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function fmt(n){return Number(n).toLocaleString('en-US');}
+/* app.js — the screens. All week logic is in engine.js; this file only draws and remembers.
+   What a phone remembers (localStorage "fc5"):
+     who    0 = Alireza, 1 = Ana (whose phone this is)
+     view   portions shown on a dish: "both", 0 or 1
+     weeks  { "<Saturday date>": { plan: [7 × {moment: dishId}], done: {who: {"day:moment": "y" | "x"}}, shop: {tripId: {food: true}} } }
+     gym    { next: "A", log: ["YYYY-MM-DD", …] } */
+'use strict';
+const E = makeEngine(DATA);
+const $ = (s, el) => (el || document).querySelector(s);
+const MAIN = $('#main'), SHEET = $('#sheet'), VEIL = $('#veil');
+const MOM = {}; DATA.moments.forEach(m => { MOM[m.id] = m; });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 
-/* ---- state ---- */
-let S;
-try{ S = JSON.parse(localStorage.getItem(SKEY)) || {}; }catch(e){ S = {}; }
-S.shop = S.shop || {}; S.prep = S.prep || {}; S.log = S.log || {};
-function persist(){
-  try{
-    Object.keys(localStorage).filter(k=>(k.startsWith('fc4:')&&k!==SKEY)||k.startsWith('fc4train:')||k.startsWith('fc4fish:')||k.startsWith('fc4shop:')).forEach(k=>localStorage.removeItem(k));
-    localStorage.setItem(SKEY, JSON.stringify(S));
-  }catch(e){}
+/* ---------- memory ---------- */
+const KEY = 'fc5';
+let S = {};
+try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
+if (S.who !== 0 && S.who !== 1) S.who = null;
+if (S.view !== 0 && S.view !== 1) S.view = 'both';
+S.weeks = S.weeks || {};
+S.gym = S.gym || {};
+S.gym.next = S.gym.next || DATA.gym.days[0].id;
+S.gym.log = S.gym.log || [];
+function save() {
+  const keep = E.addDays(todayStr(), -42);
+  Object.keys(S.weeks).forEach(k => { if (k < keep) delete S.weeks[k]; });
+  S.gym.log = S.gym.log.filter(d => d >= keep);
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode: the app still works, it just forgets */ }
+}
+const checked = {};
+function week(wk) {
+  const w = S.weeks[wk] || (S.weeks[wk] = {});
+  if (!checked[wk]) { w.plan = E.repair(w.plan, wk); checked[wk] = true; }
+  w.done = w.done || {}; w.shop = w.shop || {};
+  return w;
 }
 
-/* ---- adherence ---- */
-function adherence(){
-  const out={a:[0,0],n:[0,0]};
-  for(const k in S.log){ const who=k.split('|')[1]; if(!out[who]) continue; out[who][1]++; if(S.log[k]==='p') out[who][0]++; }
-  const part=(w,l)=>{const [p,t]=out[w]; return t?`${l} <b>${p}/${t}</b> (${Math.round(100*p/t)}%)`:`${l} —`;};
-  document.getElementById('adh').innerHTML='As planned: '+part('a','A')+' · '+part('n','Ana');
+/* ---------- time ---------- */
+function now() { return new Date(); }
+function todayStr() { return E.ymd(now()); }
+const DAY3 = DATA.days.map(d => d.slice(0, 3));
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function longDate(s) { const d = E.parse(s); return DATA.days[E.dayIndex(s)] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+function shortDate(s) { const d = E.parse(s); return d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3); }
+function timeOf(m, day) { return day < 2 ? MOM[m].weekend : MOM[m].time; }
+function minutes(t) { const p = t.split(':'); return +p[0] * 60 + +p[1]; }
+
+/* ---------- where we are ---------- */
+let tab = 'today';
+let sel = todayStr();                 // the day shown on Today
+let shopSel = 0;                      // which of the upcoming trips is open
+let gymPeek = null;                   // a session being looked at without making it "next"
+const POS = {};
+let sheet = null;                     // {kind: "dish" | "pick" | "who", date, m}
+
+function me() { return S.who === null ? 0 : S.who; }
+function doneOf(date, m, who) { const w = week(E.weekOf(date)); return ((w.done[who === undefined ? me() : who] || {})[E.dayIndex(date) + ':' + m]) || ''; }
+function setDone(date, m, v) {
+  const w = week(E.weekOf(date)), k = E.dayIndex(date) + ':' + m, mine = w.done[me()] || (w.done[me()] = {});
+  if (v && mine[k] !== v) mine[k] = v; else delete mine[k];
+  save();
+}
+function dishOn(date, m) { return E.dishAt(week(E.weekOf(date)).plan, E.dayIndex(date), m); }
+function nextMoment() {               // the first moment of today that is neither ticked nor long past
+  const t = todayStr(), day = E.dayIndex(t), mins = now().getHours() * 60 + now().getMinutes();
+  for (const m of E.MOMS) if (!doneOf(t, m) && minutes(timeOf(m, day)) + 150 >= mins) return m;
+  return null;
 }
 
-/* ---- plan ---- */
-const D = DATA.days;
-const todayIdx = (NOW.getDay()+1)%7;   // Saturday = 0 … Friday = 6
-let current = todayIdx;
-const chipBox=document.getElementById('dayChips'), dayBox=document.getElementById('dayContent');
-const MAIN=document.querySelector('main');
-function chips(){
-  chipBox.innerHTML=D.map((d,i)=>`<button class="day-chip${i===current?' active':''}${i===todayIdx?' today':''}" data-i="${i}">${d.name.slice(0,3)}<span class="r">${d.name==='Saturday'?'social':d.name==='Sunday'?'cook-up':'&nbsp;'}</span></button>`).join('');
-  chipBox.querySelectorAll('.day-chip').forEach(b=>b.onclick=()=>{current=+b.dataset.i;chips();renderDay();MAIN.scrollTop=0;});
+/* ---------- small pieces ---------- */
+function plate(dish, cls) { return '<span class="plate ' + (cls || '') + '" aria-hidden="true"><i>' + (dish ? dish.icon : '') + '</i></span>'; }
+function foodName(f) { return f.replace(/ \((dry|tin, drained|diepvries)\)/, (_, x) => x === 'diepvries' ? ' (diepvries)' : ''); }
+function stateNote(f) { const m = /\((dry|tin, drained)\)/.exec(f); return m ? (m[1] === 'dry' ? 'dry' : 'drained') : ''; }
+function mine(dish, who, max) {       // "30 g dadels · 12 g walnoten"
+  const parts = dish.rows.filter(r => r[1 + who] > 0).map(r => E.amount(r[0], r[1 + who]) + ' ' + foodName(r[0]).toLowerCase());
+  if (parts.length <= max) return parts.join(' · ');
+  return parts.slice(0, max - 1).join(' · ') + ' · and ' + (parts.length - max + 1) + ' more';
 }
-const LABEL={p:'✓ As planned',s:'↔ Swapped',x:'+ Extra'};
-function chkRow(mid,who,name){
-  const st=S.log[mid+'|'+who];
-  return `<div class="chk"><span class="who ${who}">${name}</span>`+['p','s','x'].map(k=>
-    `<button class="${k}${st===k?' on':''}" data-m="${mid}" data-w="${who}" data-k="${k}">${LABEL[k]}</button>`).join('')+`</div>`;
+function chips(dish) {
+  const out = [];
+  if (dish.cook === 'sunday') out.push('Sunday cook-up');
+  if (dish.leftover) out.push('Second portion');
+  if (dish.suits === 'weekend') out.push('Weekend');
+  DATA.counters.forEach(c => { if (c.show && c.tag !== 'social' && E.has(dish, c.tag)) out.push(c.label); });
+  return out.map(x => '<span class="chip">' + esc(x) + '</span>').join('');
 }
-function renderDay(){
-  const d=D[current];
-  let h=`<div class="dayhead"><h2>${d.name}</h2>${d.name==='Saturday'?'<span class="badge gym">SOCIAL DINNER</span>':d.name==='Sunday'?'<span class="badge rest">COOK-UP DAY</span>':''}</div>`;
-  for(const m of d.meals){
-    h+=`<div class="meal${m.budget?' free-meal':''}"><div class="meal-top"><div class="meal-time">${esc(m.slot)}</div>`+
-       `<div class="meal-name">${esc(m.name)}</div><div class="meal-kcal"><span class="kc a">${m.budget?'≤ ':''}${fmt(m.ka)} kcal · ${m.pa} g P</span>`+
-       `<span class="kc n">${m.budget?'≤ ':''}${fmt(m.kn)} kcal · ${m.pn} g P</span></div></div>`;
-    if(m.budget){ h+=`<div class="budget">Budget — Alireza ≤ ${fmt(m.ka)} kcal · Ana ≤ ${fmt(m.kn)} kcal</div>`; }
-    else{
-      h+=`<div class="rows"><div class="row head"><span class="it">Item</span><span class="qa">Alireza</span><span class="qn">Ana</span></div>`+
-         m.rows.map(r=>`<div class="row"><span class="it">${esc(r[0])}</span><span class="qa">${esc(r[1])}</span><span class="qn">${esc(r[2])}</span></div>`).join('')+`</div>`;
-    }
-    if(m.note) h+=`<div class="mcard-note">${esc(m.note)}</div>`;
-    if(m.recipe) h+=`<details class="rec"><summary>Recipe</summary><p>${esc(m.recipe)}</p></details>`;
-    h+=chkRow(m.id,'a','Alireza')+chkRow(m.id,'n','Ana')+`</div>`;
+function greeting() { const h = now().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
+
+/* ---------- Today ---------- */
+function headsUp(date) {
+  const out = [], day = E.dayIndex(date), wk = E.weekOf(date), plan = week(wk).plan;
+  DATA.trips.forEach((t, i) => { if (t.day === day) out.push({ text: t.label + ' today. The list is ready.', act: 'goshop', i: i }); });
+  if (day === 1) {
+    const pots = [];
+    for (let d = 1; d < 7; d++) for (const m of E.MOMS) { const x = E.dishAt(plan, d, m); if (x && x.cook === 'sunday') pots.push(x.name + (d === 1 ? '' : ' (for ' + DATA.days[d] + ')')); }
+    if (pots.length) out.push({ text: 'Sunday cook-up: ' + pots.join(', ') + '.' });
+    out.push({ text: 'Sunday check-in: send your 7-day average weight from Apple Health.' });
   }
-  const pass=ok=>ok?'<span class="pass">PASS</span>':'<span class="fail">CHECK</span>';
-  h+=`<div class="total"><h3>Day total</h3>`+
-     `<div class="tr"><span class="who"><i class="dotA"></i>Alireza</span><span>${fmt(d.a[0])} kcal · ${d.a[1]} g P<small>${d.a[2]} g fibre</small> ${pass(d.a[3])}</span></div>`+
-     `<div class="tr"><span class="who"><i class="dotN"></i>Ana</span><span>${fmt(d.n[0])} kcal · ${d.n[1]} g P<small>${d.n[2]} g fibre</small> ${pass(d.n[3])}</span></div></div>`;
-  dayBox.innerHTML=h;
-  /* update only the tapped row: no redraw, so open recipes stay open and the page never jumps */
-  dayBox.querySelectorAll('.chk button').forEach(b=>b.onclick=()=>{
-    const k=b.dataset.m+'|'+b.dataset.w;
-    if(S.log[k]===b.dataset.k) delete S.log[k]; else S.log[k]=b.dataset.k;
-    b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',S.log[k]===x.dataset.k));
-    persist(); adherence();
+  const tomorrow = E.addDays(date, 1), ahead = [];
+  for (const m of E.MOMS) { const x = dishOn(tomorrow, m); if (x && x.ahead) ahead.push(x.ahead); }
+  if (ahead.length) out.push({ text: 'Tonight: ' + ahead.join('; ') + '.' });
+  return out;
+}
+
+function viewToday() {
+  const t = todayStr(), isToday = sel === t, wk = E.weekOf(sel), w = week(wk), day = E.dayIndex(sel);
+  const nxt = isToday ? nextMoment() : null;
+  let h = '<header class="top"><div><p class="eyebrow">' + esc(isToday ? longDate(sel) : (sel < t ? 'Earlier' : 'Coming up')) + '</p>' +
+    '<h1>' + esc(isToday ? greeting() + ', ' + DATA.people[me()] : longDate(sel)) + '</h1></div>' +
+    '<button class="me p' + me() + '" data-act="who" aria-label="This is ' + esc(DATA.people[me()]) + '\'s phone. Change">' + esc(DATA.people[me()][0]) + '</button></header>';
+
+  h += '<div class="week" role="group" aria-label="Days of the week">';
+  if (wk !== E.weekOf(t)) h += '<button class="wk" data-act="day" data-d="' + t + '" aria-label="Back to today">‹</button>';
+  for (let i = 0; i < 7; i++) {
+    const d = E.addDays(wk, i);
+    h += '<button class="day' + (d === sel ? ' sel' : '') + (d === t ? ' now' : '') + (d < t ? ' past' : '') + '" data-act="day" data-d="' + d + '"' +
+      (d === sel ? ' aria-current="date"' : '') + '><span>' + DAY3[i] + '</span><b>' + E.parse(d).getDate() + '</b></button>';
+  }
+  if (wk === E.weekOf(t)) h += '<button class="wk" data-act="day" data-d="' + E.addDays(wk, 7) + '" aria-label="Next week">›</button>';
+  h += '</div>';
+
+  if (DATA.sample) h += '<p class="ribbon">Sample menu. The dishes and grams are stand-ins until your new menu is in.</p>';
+  if (isToday) headsUp(sel).forEach(n => {
+    h += n.act ? '<button class="note" data-act="' + n.act + '" data-i="' + n.i + '">' + esc(n.text) + '<span aria-hidden="true">›</span></button>' : '<p class="note">' + esc(n.text) + '</p>';
   });
-}
 
-/* ---- prep ---- */
-function renderPrep(){
-  document.getElementById('prepWeek').textContent='Week from Saturday '+WKEY;
-  const box=document.getElementById('prepContent');
-  box.innerHTML=`<div class="store"><h3>Sunday cook-up &amp; weekly prep</h3>`+DATA.prep.map(p=>
-    `<div class="si${S.prep[p.id]?' done':''}" data-id="${p.id}"><span class="box"></span><span class="tx"><span class="prep-when">${esc(p.when)}</span>${esc(p.text)}</span></div>`).join('')+`</div>`;
-  box.querySelectorAll('.si').forEach(el=>el.onclick=()=>{const id=el.dataset.id; if(S.prep[id]) delete S.prep[id]; else S.prep[id]=true; el.classList.toggle('done',!!S.prep[id]); persist();});
-}
-
-/* ---- shop ---- */
-const TRIPS=['Saturday','Tuesday','Pantry','Persian'];
-function nextTrip(){const g=NOW.getDay(); return (g===0||g===1||g===2)?'Tuesday':'Saturday';}  // Sun–Tue → Tuesday; Wed–Sat → Saturday
-let trip=nextTrip();
-function stClass(s){s=(s||'').toLowerCase();return s.startsWith('lidl')?'lidl':s.startsWith('ah')?'ah':s.startsWith('jumbo')?'jumbo':'';}
-function item(id,title,sub,st){
-  return `<div class="si${S.shop[id]?' done':''}" data-id="${esc(id)}"><span class="box"></span><span class="tx"><b>${esc(title)}</b>${st?`<span class="st ${stClass(st)}">${esc(st)}</span>`:''}${sub}</span></div>`;
-}
-function renderShop(){
-  document.getElementById('tripSel').innerHTML=TRIPS.map(t=>`<button class="${t===trip?'on':''}" data-t="${t}">${t}<small>${t==='Saturday'?'Sat–Tue lunch':t==='Tuesday'?'Tue dinner–Fri':t==='Pantry'?'when it runs out':'once a month'}</small></button>`).join('');
-  document.querySelectorAll('#tripSel button').forEach(b=>b.onclick=()=>{trip=b.dataset.t;renderShop();MAIN.scrollTop=0;});
-  document.getElementById('firstWeek').innerHTML=(trip==='Tuesday'&&ymd(NOW)<DATA.firstWeekUntil)?`<div class="fw"><h3>First week only — Tuesday 10 Nov</h3>${DATA.firstWeek}</div>`:'';
-  let h='';
-  if(trip==='Saturday'||trip==='Tuesday'){
-    for(const sec of DATA.shop[trip]){
-      h+=`<div class="store"><h3>${esc(sec.aisle)}</h3>`+sec.items.map(it=>item(it.id,it.name,
-        `<small><span class="need">need ${esc(it.need)}</span></small><span class="buy">${esc(it.buy)}</span>${it.note?`<small>${esc(it.note)}</small>`:''}`,it.st)).join('')+`</div>`;
+  h += '<ol class="moments">';
+  for (const m of E.MOMS) {
+    const dish = E.dishAt(w.plan, day, m), st = doneOf(sel, m), label = MOM[m].label + ' · ' + timeOf(m, day);
+    if (m === nxt && dish) {
+      h += '<li class="next"><button class="next-main" data-act="open" data-m="' + m + '"><span class="next-txt"><span class="eyebrow">Next · ' + esc(label) + '</span>' +
+        '<strong>' + esc(dish.name) + '</strong>' + (dish.fa ? '<span class="fa" lang="fa" dir="rtl">' + esc(dish.fa) + '</span>' : '') + '</span>' + plate(dish, 'big') + '</button>' +
+        '<p class="mine">' + esc(dish.budget ? dish.about : mine(dish, me(), 6)) + '</p>' +
+        '<div class="next-acts"><button class="btn gold" data-act="tick" data-m="' + m + '">' + CHECK + 'Had it</button>' +
+        '<button class="btn glass" data-act="open" data-m="' + m + '">' + (dish.budget ? 'How it works' : 'For two') + '</button>' +
+        '<button class="btn glass" data-act="change" data-m="' + m + '">Change</button></div></li>';
+      continue;
     }
-  }else if(trip==='Pantry'){
-    h+=`<div class="store"><h3>Pantry — buy when it runs out</h3>`+DATA.pantry.map(p=>item(p.id,p.name,
-      `<small>${esc(p.week)} · lasts ${esc(p.lasts)}</small><span class="buy">${esc(p.pack)}</span>`,'')).join('')+
-      `<div class="si"><span class="tx"><b>Spices</b><small>${esc(DATA.spices)}</small></span></div></div>`;
-  }else{
-    h+=`<div class="store"><h3>Persian pantry — Iranian/Turkish shop, once a month</h3>`+DATA.persian.map(p=>item(p.id,p.name,
-      `<small>${esc(p.use)}</small><span class="buy">${esc(p.buy)}</span>`,'')).join('')+`</div>`;
+    h += '<li class="mo' + (st === 'y' ? ' had' : st === 'x' ? ' other' : '') + '"><button class="mo-main" data-act="' + (dish ? 'open' : 'change') + '" data-m="' + m + '">' + plate(dish) +
+      '<span class="mo-txt"><span class="eyebrow">' + esc(label) + '</span><strong>' + esc(st === 'x' ? 'Something else' : dish ? dish.name : 'Choose a dish') + '</strong></span></button>';
+    if (sel <= t) h += '<button class="tick" data-act="tick" data-m="' + m + '" aria-pressed="' + (st === 'y') + '" aria-label="' + esc(MOM[m].label) + ': had it">' + CHECK + '</button>';
+    else h += '<button class="swap" data-act="change" data-m="' + m + '" aria-label="Change ' + esc(MOM[m].label) + '">Change</button>';
+    h += '</li>';
   }
-  const box=document.getElementById('shopContent'); box.innerHTML=h;
-  box.querySelectorAll('.si[data-id]').forEach(el=>el.onclick=()=>{const id=el.dataset.id; if(S.shop[id]) delete S.shop[id]; else S.shop[id]=true; el.classList.toggle('done',!!S.shop[id]); persist();});
+  h += '</ol>';
+  if (isToday && !nxt) h += '<p class="quiet">That was today. Sleep well.</p>';
+
+  h += '<section class="tally"><h2>This week\'s balance</h2><ul>';
+  E.counters(w.plan).forEach(c => {
+    const goal = c.max || c.min || 1, dots = [];
+    for (let i = 0; i < Math.max(goal, c.max ? c.n : 0); i++) dots.push('<i class="' + (i < c.n ? 'on' : '') + '"></i>');
+    const days = c.places.map(p => DAY3[p[0]]).join(' · ');
+    h += '<li><span class="t-name">' + esc(c.label) + '</span><span class="dots' + (c.ok ? ' ok' : '') + '" aria-label="' + c.n + ' of ' + goal + '">' + dots.join('') + '</span>' +
+      '<span class="t-days">' + esc(days || (c.min ? 'not yet this week' : 'none yet')) + '</span></li>';
+  });
+  h += '</ul></section>';
+  return h;
 }
 
-/* ---- static tabs ---- */
-document.getElementById('trainContent').innerHTML=DATA.train;
-document.getElementById('rulesContent').innerHTML=DATA.rules;
+/* ---------- Shop ---------- */
+function upcomingTrips() {            // the next two trips from today, in the order they happen
+  const t = todayStr(), wk = E.weekOf(t), out = [];
+  [wk, E.addDays(wk, 7)].forEach(k => DATA.trips.forEach(tr => { const date = E.addDays(k, tr.day); if (date >= t) out.push({ wk: k, trip: tr, date: date }); }));
+  return out.slice(0, 2);
+}
+function viewShop() {
+  const trips = upcomingTrips(), pantry = shopSel >= trips.length;
+  let h = '<header class="top"><div><p class="eyebrow">' + (pantry ? 'Only when it runs out' : esc(longDate(trips[shopSel].date))) + '</p><h1>' + (pantry ? 'Pantry' : 'Shopping') + '</h1></div></header>';
+  h += '<div class="seg" role="group" aria-label="Which shop">' + trips.map((x, i) => '<button data-act="trip" data-i="' + i + '" class="' + (i === shopSel ? 'on' : '') + '">' +
+    DAY3[x.trip.day] + ' ' + shortDate(x.date) + '</button>').join('') + '<button data-act="trip" data-i="' + trips.length + '" class="' + (pantry ? 'on' : '') + '">Pantry</button></div>';
+  if (pantry) {
+    h += '<section class="aisle"><h2>Cupboard <span>buy when it runs out</span></h2><ul>' + DATA.pantry.map(p => '<li class="it plain"><span class="it-txt"><b>' + esc(foodName(p.name)) + '</b><small>' + esc(p.pack) + '</small></span></li>').join('') +
+      '<li class="it plain"><span class="it-txt"><b>Spices</b><small>' + esc(DATA.spices) + '</small></span></li></ul></section>';
+    h += '<section class="aisle"><h2>Iranian shop <span>once a month</span></h2><ul>' + DATA.persian.map(p => '<li class="it plain"><span class="it-txt"><b>' + esc(p.name) + '</b><small>' + esc(p.use) + ' · ' + esc(p.buy) + '</small></span></li>').join('') + '</ul></section>';
+    return h;
+  }
+  const x = trips[shopSel], w = week(x.wk), ticks = w.shop[x.trip.id] || {};
+  const groups = E.shopping(w.plan, x.trip.id), meals = E.tripMeals(w.plan, x.trip.id, ['lunch', 'dinner']);
+  const all = groups.reduce((n, g) => n + g.items.length, 0), got = groups.reduce((n, g) => n + g.items.filter(i => ticks[i.food]).length, 0);
+  if (DATA.sample) h += '<p class="ribbon">Sample menu. The shops are the ones proposed in your food guide.</p>';
+  h += '<p class="lede">For ' + esc(x.trip.covers) + '. ' + (got ? got + ' of ' + all + ' in the basket.' : all + ' things.') + '</p>';
+  h += '<details class="meals"' + (got ? '' : ' open') + '><summary>Cooking from this shop <span>' + meals.length + ' meals</span></summary><ul>' +
+    meals.map(k => '<li><button data-act="open" data-d="' + E.addDays(x.wk, k.day) + '" data-m="' + k.m + '"><span class="eyebrow">' + DAY3[k.day] + ' · ' + MOM[k.m].label + '</span><b>' + esc(k.dish.name) + '</b></button></li>').join('') + '</ul></details>';
+  let lastShop = '';
+  groups.forEach(g => {
+    h += '<section class="aisle"><h2>' + (g.shop !== lastShop ? esc(g.shop) : '') + (g.shop === 'Albert Heijn' ? ' <span>' + esc(g.aisle) + '</span>' : '') + '</h2><ul>';
+    lastShop = g.shop;
+    g.items.forEach(it => {
+      h += '<li><button class="it' + (ticks[it.food] ? ' got' : '') + '" data-act="buy" data-f="' + esc(it.food) + '" aria-pressed="' + !!ticks[it.food] + '"><span class="box">' + CHECK + '</span>' +
+        '<span class="it-txt"><b>' + esc(foodName(it.food)) + '</b><em>' + esc(it.buy) + '</em><small>' + esc(it.hint || it.dishes.join(', ')) + '</small></span></button></li>';
+    });
+    h += '</ul></section>';
+  });
+  h += '<p class="quiet">The list follows the dishes you picked. Change a dish and it changes with it.</p>';
+  return h;
+}
 
-/* ---- nav: each tab keeps its own scroll position ---- */
-let view='plan'; const POS={};
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
-  if(b.dataset.v===view){ MAIN.scrollTop=0; return; }   // tapping the open tab again jumps to the top
-  POS[view]=MAIN.scrollTop; view=b.dataset.v;
-  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
-  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view-'+view));
-  chipBox.style.display=view==='plan'?'':'none';
-  MAIN.scrollTop=POS[view]||0;
+/* ---------- Gym ---------- */
+function viewGym() {
+  const G = DATA.gym, t = todayStr(), wk = E.weekOf(t), doneToday = S.gym.log.indexOf(t) >= 0;
+  const shown = gymPeek || S.gym.next, ses = G.days.find(d => d.id === shown) || G.days[0];
+  const n = S.gym.log.filter(d => d >= wk).length;
+  let h = '<header class="top"><div><p class="eyebrow">Three evenings a week · A → B → C</p><h1>' + (doneToday && !gymPeek ? 'Done for today' : 'Day ' + esc(ses.id)) + '</h1></div></header>';
+  h += '<div class="seg" role="group" aria-label="Session">' + G.days.map(d => '<button data-act="peek" data-id="' + d.id + '" class="' + (d.id === shown ? 'on' : '') + '">Day ' + d.id + (d.id === S.gym.next ? ' · next' : '') + '</button>').join('') + '</div>';
+  h += '<section class="session"><p class="lede">' + esc(ses.title) + '</p><ol>' + ses.rows.map(r => {
+    const pair = / — superset —/.test(r[0]), name = r[0].replace(' — superset —', ''), sets = r[1] === '—' ? '' : r[1];
+    const rest = pair ? '<span class="pair">Superset with the next one</span> · rest ' + esc(r[2]) + ' after it' : r[2] === 'after pair' ? 'rest after the pair' : r[2] && r[2] !== '—' ? 'rest ' + esc(r[2]) : '';
+    return '<li><span class="ex">' + esc(name) + '</span><span class="sets">' + esc(sets) + '</span>' + (rest ? '<small>' + rest + '</small>' : '') + '</li>';
+  }).join('') + '</ol>' +
+    (ses.finisher ? '<p class="finisher"><b>Then cardio.</b> ' + esc(ses.finisher.charAt(0).toUpperCase() + ses.finisher.slice(1)) + '</p>' : '') + '</section>';
+  if (shown === S.gym.next) h += doneToday ? '<button class="btn line wide" data-act="gymundo">Trained today · undo</button>'
+    : '<button class="btn solid wide" data-act="gymdone">' + CHECK + 'Done. Next time is Day ' + esc(nextGym(ses.id)) + '</button>';
+  h += '<p class="quiet">This week: ' + n + ' of 3 sessions.</p>';
+  h += '<section class="prose card"><h2>Every day</h2>' + G.daily + '</section>';
+  h += '<section class="folds"><details><summary>How a session runs</summary><div class="prose">' + G.intro + '</div></details>' +
+    G.more.map(s => '<details><summary>' + esc(s.title) + '</summary><div class="prose">' + s.html + '</div></details>').join('') + '</section>';
+  return h;
+}
+function nextGym(id) { const ids = DATA.gym.days.map(d => d.id); return ids[(ids.indexOf(id) + 1) % ids.length]; }
+
+/* ---------- Guide ---------- */
+function viewGuide() {
+  let h = '<header class="top"><div><p class="eyebrow">Short on purpose</p><h1>How we do it</h1></div></header>';
+  h += '<section class="prose card six"><h2>' + esc(DATA.guide[0].title) + '</h2>' + DATA.guide[0].html + '</section>';
+  h += '<section class="folds">' + DATA.guide.slice(1).map(s => '<details><summary>' + esc(s.title) + '</summary><div class="prose">' + s.html + '</div></details>').join('') + '</section>';
+  h += '<section class="set"><h2>This phone</h2><div class="seg">' + DATA.people.map((p, i) => '<button data-act="iam" data-i="' + i + '" class="' + (me() === i ? 'on' : '') + '">' + esc(p) + '</button>').join('') + '</div>' +
+    '<p class="quiet">Ticks are yours. Menu v' + esc(DATA.version) + ', built ' + esc(DATA.built) + '.</p></section>';
+  return h;
+}
+
+/* ---------- sheets ---------- */
+function qty(row) {
+  if (S.view === 'both') return '<b>' + esc(E.amount(row[0], row[1] + row[2])) + '</b><small><i class="p0">' + esc(E.amount(row[0], row[1]).replace(/ (g|eggs?)$/, '')) + '</i> + <i class="p1">' + esc(E.amount(row[0], row[2]).replace(/ (g|eggs?)$/, '')) + '</i></small>';
+  return '<b class="p' + S.view + '">' + esc(E.amount(row[0], row[1 + S.view])) + '</b>';
+}
+function sheetDish() {
+  const dish = dishOn(sheet.date, sheet.m), st = doneOf(sheet.date, sheet.m), t = todayStr();
+  let h = '<header class="bar"><button class="x" data-act="close" aria-label="Close">Close</button><span>' + esc(MOM[sheet.m].label + ' · ' + (sheet.date === t ? 'today' : DATA.days[E.dayIndex(sheet.date)])) + '</span></header><div class="body">';
+  h += '<div class="hero">' + plate(dish, 'huge') + '<h2>' + esc(dish.name) + '</h2>' + (dish.fa ? '<p class="fa" lang="fa" dir="rtl">' + esc(dish.fa) + '</p>' : '') +
+    '<p class="about">' + esc(dish.about) + '</p><p class="chips">' + chips(dish) + '</p></div>';
+  if (dish.budget) {
+    h += '<ul class="steps">' + dish.guide.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul>' +
+      '<p class="budget">A budget, not a recipe: ' + DATA.people.map((p, i) => '<b class="p' + i + '">' + esc(p) + ' up to ' + dish.budget[i] + ' kcal</b>').join(' · ') + '</p>';
+  } else {
+    h += '<div class="seg" role="group" aria-label="Portions for"><button data-act="view" data-v="both" class="' + (S.view === 'both' ? 'on' : '') + '">For two</button>' +
+      DATA.people.map((p, i) => '<button data-act="view" data-v="' + i + '" class="' + (S.view === i ? 'on' : '') + '">' + esc(p) + '</button>').join('') + '</div>';
+    if (S.view === 'both') h += '<p class="key"><i class="p0">' + esc(DATA.people[0]) + '</i> + <i class="p1">' + esc(DATA.people[1]) + '</i></p>';
+    h += '<ul class="rows">' + dish.rows.map(r => '<li><span class="food">' + esc(foodName(r[0])) + (stateNote(r[0]) ? ' <small>' + stateNote(r[0]) + '</small>' : '') + '</span><span class="q">' + qty(r) + '</span></li>').join('') + '</ul>';
+    if (dish.rows.some(r => stateNote(r[0]) || /^(Vlees|Vis)/.test((DATA.foods[r[0]] || {}).aisle || ''))) h += '<p class="weigh">Meat and fish raw, grains dry, tins drained.</p>';
+    if (dish.tip) h += '<p class="tip"><b>For the cook</b>' + esc(dish.tip) + '</p>';
+    if (dish.steps.length) h += '<details class="method"><summary>Full method</summary><ol>' + dish.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol></details>';
+  }
+  h += '</div><footer class="acts">';
+  if (sheet.date <= t) h += '<button class="btn ' + (st === 'y' ? 'line' : 'solid') + '" data-act="tick" data-m="' + sheet.m + '">' + CHECK + (st === 'y' ? 'Had it · undo' : 'Had it') + '</button>';
+  h += '<button class="btn line" data-act="change" data-m="' + sheet.m + '">Change dish</button>';
+  if (sheet.date <= t) h += '<button class="link" data-act="else" data-m="' + sheet.m + '">' + (st === 'x' ? 'It was this after all' : 'I had something else') + '</button>';
+  return h + '</footer>';
+}
+function sheetPick() {
+  const wk = E.weekOf(sheet.date), w = week(wk), day = E.dayIndex(sheet.date), cur = (w.plan[day] || {})[sheet.m], t = todayStr();
+  let h = '<header class="bar"><button class="x" data-act="close" aria-label="Close">Close</button><span>' + esc(MOM[sheet.m].label + ' · ' + (sheet.date === t ? 'today' : DATA.days[day])) + '</span></header><div class="body">' +
+    '<h2 class="ask">What do you feel like?</h2><ul class="opts">';
+  const rows = E.IN[sheet.m].map(d => {
+    const why = d.id === cur ? null : E.blocked(w.plan, day, sheet.m, d);
+    const other = d.id === cur ? -1 : E.plannedOn(w.plan, sheet.m, d.id, day);
+    const canSwap = other >= 0 && E.addDays(wk, other) >= t && !doneOf(E.addDays(wk, other), sheet.m) && !!E.swap(w.plan, day, other, sheet.m);
+    return { d: d, why: other >= 0 && canSwap ? null : why, other: other, canSwap: canSwap };
+  });
+  rows.sort((a, b) => (a.why ? 1 : 0) - (b.why ? 1 : 0));
+  rows.forEach(r => {
+    const d = r.d, note = r.why ? r.why : r.canSwap ? 'Planned for ' + DATA.days[r.other] + '. Picking it swaps the two days.' : (DATA.counters.some(c => c.maxWeek === 1 && E.has(d, c.tag) && E.countWeek(w.plan, c.tag) && d.id !== cur) ? 'Moves it from ' + DATA.days[E.counters(w.plan).find(c => E.has(d, c.tag)).places[0][0]] + '.' : '');
+    h += '<li><button class="opt' + (d.id === cur ? ' cur' : '') + '" data-act="pick" data-id="' + d.id + '"' + (r.canSwap ? ' data-swap="' + r.other + '"' : '') + (r.why ? ' disabled' : '') + '>' + plate(d) +
+      '<span class="opt-txt"><strong>' + esc(d.name) + '</strong>' + (d.fa ? '<span class="fa" lang="fa" dir="rtl">' + esc(d.fa) + '</span>' : '') + '<span class="about">' + esc(d.about) + '</span>' +
+      (note ? '<span class="why">' + esc(note) + '</span>' : '') + '<span class="chips">' + chips(d) + '</span></span>' + (d.id === cur ? '<span class="now">' + CHECK + '</span>' : '') + '</button></li>';
+  });
+  return h + '</ul></div>';
+}
+function sheetWho() {
+  return '<div class="body who"><h2>Whose phone is this?</h2><p class="about">So the ticks are yours and your portions come first. You can change it under Guide.</p>' +
+    DATA.people.map((p, i) => '<button class="btn solid wide p' + i + '" data-act="iam" data-i="' + i + '">' + esc(p) + '</button>').join('') + '</div>';
+}
+
+/* ---------- drawing ---------- */
+function draw(keepScroll) {
+  const y = MAIN.scrollTop;
+  MAIN.className = tab;
+  MAIN.innerHTML = '<div class="page">' + (tab === 'today' ? viewToday() : tab === 'shop' ? viewShop() : tab === 'gym' ? viewGym() : viewGuide()) + '</div>';
+  MAIN.scrollTop = keepScroll ? y : (POS[tab] || 0);
+  document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+}
+function drawSheet() {
+  if (!sheet) { SHEET.hidden = true; VEIL.hidden = true; SHEET.innerHTML = ''; return; }
+  const y = $('.body', SHEET) ? $('.body', SHEET).scrollTop : 0, same = SHEET.dataset.kind === sheet.kind;
+  SHEET.dataset.kind = sheet.kind;
+  SHEET.innerHTML = sheet.kind === 'dish' ? sheetDish() : sheet.kind === 'pick' ? sheetPick() : sheetWho();
+  SHEET.hidden = false; VEIL.hidden = false;
+  if (same && $('.body', SHEET)) $('.body', SHEET).scrollTop = y;
+}
+function open(kind, date, m) { sheet = { kind: kind, date: date, m: m }; drawSheet(); }
+function close() { sheet = null; drawSheet(); }
+
+/* ---------- taps ---------- */
+document.addEventListener('click', ev => {
+  const tabBtn = ev.target.closest('.tabs button');
+  if (tabBtn) {
+    if (tabBtn.dataset.tab === tab) { MAIN.scrollTop = 0; if (tab === 'today') { sel = todayStr(); draw(); } return; }
+    POS[tab] = MAIN.scrollTop; tab = tabBtn.dataset.tab; gymPeek = null; draw(); return;
+  }
+  if (ev.target === VEIL && sheet && sheet.kind !== 'who') { close(); return; }
+  const b = ev.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const a = b.dataset.act, date = b.dataset.d || (sheet && sheet.date) || sel, m = b.dataset.m;
+  if (a === 'day') { sel = b.dataset.d; draw(); MAIN.scrollTop = 0; }
+  else if (a === 'open') { open('dish', date, m); }
+  else if (a === 'change') { open('pick', date, m); }
+  else if (a === 'close') { close(); }
+  else if (a === 'tick') { setDone(date, m, 'y'); draw(true); if (sheet) close(); }
+  else if (a === 'else') { setDone(date, m, 'x'); draw(true); close(); }
+  else if (a === 'view') { S.view = b.dataset.v === 'both' ? 'both' : +b.dataset.v; save(); drawSheet(); }
+  else if (a === 'pick') {
+    const wk = E.weekOf(sheet.date), w = week(wk), day = E.dayIndex(sheet.date);
+    w.plan = b.dataset.swap !== undefined ? (E.swap(w.plan, day, +b.dataset.swap, sheet.m) || w.plan) : E.place(w.plan, day, sheet.m, b.dataset.id, wk);
+    save(); draw(true); open('dish', sheet.date, sheet.m);
+  }
+  else if (a === 'who') { open('who'); }
+  else if (a === 'iam') { S.who = +b.dataset.i; save(); close(); draw(true); }
+  else if (a === 'trip') { shopSel = +b.dataset.i; draw(); MAIN.scrollTop = 0; }
+  else if (a === 'goshop') { POS[tab] = MAIN.scrollTop; tab = 'shop'; shopSel = Math.max(0, upcomingTrips().findIndex(x => x.date === todayStr())); draw(); }
+  else if (a === 'buy') {
+    const x = upcomingTrips()[shopSel], w = week(x.wk), ticks = w.shop[x.trip.id] || (w.shop[x.trip.id] = {});
+    if (ticks[b.dataset.f]) delete ticks[b.dataset.f]; else ticks[b.dataset.f] = true;
+    b.classList.toggle('got', !!ticks[b.dataset.f]); b.setAttribute('aria-pressed', !!ticks[b.dataset.f]); save();
+  }
+  else if (a === 'peek') { gymPeek = b.dataset.id === S.gym.next ? null : b.dataset.id; draw(true); }
+  else if (a === 'gymdone') { S.gym.log.push(todayStr()); S.gym.next = nextGym(S.gym.next); save(); draw(true); }
+  else if (a === 'gymundo') { S.gym.log = S.gym.log.filter(d => d !== todayStr()); const ids = DATA.gym.days.map(d => d.id); S.gym.next = ids[(ids.indexOf(S.gym.next) + ids.length - 1) % ids.length]; save(); draw(true); }
 });
-document.addEventListener('touchstart',()=>{},{passive:true});   // lets iOS show the pressed state
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && sheet && sheet.kind !== 'who') close(); });
+document.addEventListener('touchstart', () => {}, { passive: true });      // lets iOS show the pressed state
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet) { if (sel < todayStr() && tab === 'today') sel = todayStr(); draw(true); } });
 
-chips(); renderDay(); renderPrep(); renderShop(); adherence(); persist();
+/* ---------- start ---------- */
+const hashWho = DATA.people.findIndex(p => '#' + p.toLowerCase() === location.hash.toLowerCase());
+if (S.who === null && hashWho >= 0) S.who = hashWho;
+draw();
+if (S.who === null) open('who');
+save();
