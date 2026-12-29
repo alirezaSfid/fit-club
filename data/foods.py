@@ -17,7 +17,7 @@ F = {
  "Kipfilet":(111,25,0,"L AH Scharrel"), "Kipdijfilet":(155,19,0,"L AH"),
  "Kogelbiefstuk":(110,23,0,"E butcher; AH label for the same cut"), "Lamsbout mager":(160,20,0,"E butcher"),
  "Runderpoulet mager":(130,21,0,"E butcher"), "Rundergehakt mager":(190,20,0,"E butcher; AH label for mager rundergehakt"),
- "Zalm, zeebaars of dorade":(190,20,0,"E fishmonger; AH labels: salmon 200, dorade 179"),
+ "Zalm, zeebaars of dorade":(190,20,0,"E fishmonger; dorade 179 on the AH label, salmon 200 NEVO-typical"),
  "Witvis (kabeljauw, heek, schelvis)":(80,18,0,"E fishmonger; NEVO-typical for fresh cod"),
  "Tonijn in water (tin, drained)":(101,23,0,"L Fish Tales skipjack"),
  # pulses

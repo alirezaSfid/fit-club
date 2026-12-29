@@ -9,6 +9,8 @@ Protein is carried by breakfast and lunch (Alireza at least 39 g and 70 g, Ana 2
 are free to be what they like best. Lunch and dinner are the same size, so a leftover lunch is last night's exact portion.
 Red meat differs per dish (100 to 150 g raw for Alireza): the 300 g a week decides whether two or three fit.
 Nothing depends on a Sunday cook-up, so no dish uses cook="sunday".
+The social dinner is a budget for dinner and the TV snack together: on that day no TV snack is planned.
+The Sunday dessert (a budget on the TV snack) is 10 kcal above the largest TV snack, so the day still lands in the band.
 
 STATUS
   "sample"  the v4 dishes re-filed by moment so the app can be designed. The grams are the v4 grams, so a free
@@ -144,8 +146,7 @@ D("zereshk-lunch", "lunch", "Zereshk polo ba morgh",
   [("Kipfilet", 220, 120), ("Basmati volkoren (dry)", 54, 32), ("Berberis (zereshk)", 8, 5), ("Ui", 60, 40), ("Tomatenpuree", 15, 10), ("Olijfolie", 5, 3), ("Griekse yoghurt 5%", 70, 50), ("Komkommer", 100, 100), ("Sla", 100, 100), ("Tomaat", 100, 100)],
   fa="زرشک‌پلو با مرغ", icon="🍚", about="The second portion of last night's pot.", family="zereshk", leftover=True)
 D("pasta-lunch", "lunch", "Creamy chicken and mushroom pasta",
-  [("Volkoren pasta (dry)", 50, 35), ("Kipfilet", 170, 90), ("Champignons", 150, 100), ("Ui", 40, 30), ("Halfvolle melk", 120, 80),
-   ("Maizena", 6, 4), ("Parmezaan", 12, 8), ("Hüttenkäse", 60, 30), ("Olijfolie", 3, 2), ("Spinazie", 100, 80)],
+  [("Volkoren pasta (dry)", 50, 35), ("Kipfilet", 170, 90), ("Champignons", 150, 100), ("Ui", 40, 30), ("Halfvolle melk", 120, 80), ("Maizena", 6, 4), ("Parmezaan", 12, 8), ("Hüttenkäse", 60, 30), ("Olijfolie", 3, 2), ("Spinazie", 85, 65)],
   icon="🍝", about="The second portion of last night's pan.", family="pasta", leftover=True)
 D("loobia-lunch", "lunch", "Loobia polo with chicken",
   [("Kipfilet", 225, 120), ("Basmati volkoren (dry)", 50, 30), ("Sperziebonen", 200, 150), ("Ui", 50, 40), ("Tomatenpuree", 20, 15), ("Olijfolie", 5, 3), ("Griekse yoghurt 5%", 50, 30), ("Komkommer", 100, 100), ("Tomaat", 100, 100)],
@@ -177,6 +178,7 @@ D("social", "dinner", "Social dinner",
   guide=["One plate, with meat or fish on it.",
          "Then one dessert, or drinks. Drinks are every other week: Alireza 2, Ana 1.",
          "Vegetables and protein first.",
+         "It is dinner and the TV snack in one: nothing after it.",
          "Breakfast and lunch were eaten as usual. Tomorrow is a normal day."])
 D("zereshk", "dinner", "Zereshk polo ba morgh",
   [("Kipfilet", 220, 120), ("Basmati volkoren (dry)", 54, 32), ("Berberis (zereshk)", 8, 5), ("Ui", 60, 40), ("Tomatenpuree", 15, 10), ("Olijfolie", 5, 3), ("Griekse yoghurt 5%", 70, 50), ("Komkommer", 100, 100), ("Sla", 100, 100), ("Tomaat", 100, 100)],
@@ -216,8 +218,7 @@ D("burger", "dinner", "Homemade burger",
   icon="🍔", about="On toasted sourdough with melted mozzarella and pickles, potato wedges and a big salad.",
   tip="Only salt and pepper in the meat. Press a dimple in the middle so it stays flat.")
 D("pasta", "dinner", "Creamy chicken and mushroom pasta",
-  [("Volkoren pasta (dry)", 50, 35), ("Kipfilet", 170, 90), ("Champignons", 150, 100), ("Ui", 40, 30), ("Halfvolle melk", 120, 80),
-   ("Maizena", 6, 4), ("Parmezaan", 12, 8), ("Hüttenkäse", 60, 30), ("Olijfolie", 3, 2), ("Spinazie", 100, 80)],
+  [("Volkoren pasta (dry)", 50, 35), ("Kipfilet", 170, 90), ("Champignons", 150, 100), ("Ui", 40, 30), ("Halfvolle melk", 120, 80), ("Maizena", 6, 4), ("Parmezaan", 12, 8), ("Hüttenkäse", 60, 30), ("Olijfolie", 3, 2), ("Spinazie", 85, 65)],
   icon="🍝", about="A sauce that really thickens, with parmesan and nutmeg.", family="pasta",
   tip="Brown the mushrooms in a dry pan first. Parmesan goes in off the heat.")
 D("pizza", "dinner", "Homemade pizza",
