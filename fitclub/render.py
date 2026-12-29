@@ -109,7 +109,7 @@ def app_data():
             tip=d.get("tip", ""), tags=t, rows=[list(r) for r in d["rows"]],
             budget=[d["budget"][0][0], d["budget"][1][0]] if d.get("budget") else None, guide=d.get("guide", []),
             steps=steps(recipe_for(d["id"])), suits=d.get("suits", ""), cook=d.get("cook", ""), ahead=d.get("ahead", ""),
-            family=d.get("family", ""), leftover=bool(d.get("leftover")),
+            family=d.get("family", ""), leftover=bool(d.get("leftover")), goesWith=d.get("goes_with", ""),
             days=[DAYS.index(x) for x in d["days"]] if d.get("days") else None,
             grams={tag: tag_grams(d, tag) for tag in FOOD_TAGS if tag in t}))
     counters = [dict(tag=c["tag"], label=c["label"], maxWeek=c.get("max_week"), minWeek=c.get("min_week"), maxDay=c.get("max_day"),

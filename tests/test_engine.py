@@ -35,6 +35,12 @@ for (let i = 0; i < 26; i++) {
 const p = E.propose('2027-01-02'), social = DATA.dishes.find(d => d.tags.includes('social'));
 const moved = E.place(p, 4, 'dinner', social.id, '2027-01-02');
 out.moved = { count: E.countWeek(moved, 'social'), on: moved[4].dinner, old: moved[DATA.socialDay].dinner };
+const withIt = DATA.dishes.filter(d => d.goesWith === social.id);
+out.follow = withIt.map(f => ({ proposed: p[DATA.socialDay][f.m] === f.id, onlyThere: p.filter(x => x[f.m] === f.id).length === 1,
+  movedTo: moved[4][f.m] === f.id, leftOld: !!E.DISH[moved[DATA.socialDay][f.m]] && moved[DATA.socialDay][f.m] !== f.id,
+  refused: !!E.blocked(p, DATA.socialDay, f.m, DATA.dishes.find(d => d.m === f.m && !d.goesWith && !d.budget)) }));
+const back = E.swap(moved, 4, DATA.socialDay, 'dinner', '2027-01-02');
+out.followSwap = withIt.map(f => !!back && back[DATA.socialDay][f.m] === f.id && back[4][f.m] !== f.id && !!E.DISH[back[4][f.m]]);
 const sw = E.swap(p, 2, 5, 'dinner');
 out.swap = sw ? { a: sw[2].dinner === p[5].dinner, b: sw[5].dinner === p[2].dinner } : null;
 out.repair = E.repair([{ dinner: 'no-such-dish' }], '2027-01-02').every(d => E.MOMS.every(m => E.DISH[d[m]]));
@@ -119,3 +125,10 @@ def test_the_proposal_keeps_evenings_for_the_favourites(run):
 
 def test_the_proposal_follows_weekend_and_workday(run):
     assert all(not w["unsuited"] for w in run[1]["weeks"]), [w["unsuited"] for w in run[1]["weeks"] if w["unsuited"]]
+
+
+def test_what_goes_with_the_social_dinner_follows_it(run):
+    out = run[1]
+    for f in out["follow"]:
+        assert f == {"proposed": True, "onlyThere": True, "movedTo": True, "leftOld": True, "refused": True}, f
+    assert all(out["followSwap"])

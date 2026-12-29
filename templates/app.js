@@ -69,7 +69,7 @@ function setPlan(wk, next) {          // remember a changed week, and tell the o
 function dishOn(date, m) { return E.dishAt(week(E.weekOf(date)).plan, E.dayIndex(date), m); }
 function nextMoment() {               // the first moment of today that is neither ticked nor long past
   const t = todayStr(), day = E.dayIndex(t), mins = now().getHours() * 60 + now().getMinutes();
-  for (const m of E.MOMS) if (!doneOf(t, m) && minutes(timeOf(m, day)) + 150 >= mins) return m;
+  for (const m of E.MOMS) if (!doneOf(t, m) && !(dishOn(t, m) || {}).goesWith && minutes(timeOf(m, day)) + 150 >= mins) return m;
   return null;
 }
 
@@ -140,6 +140,10 @@ function viewToday() {
         '<div class="next-acts"><button class="btn gold" data-act="tick" data-m="' + m + '">' + CHECK + 'Had it</button>' +
         '<button class="btn glass" data-act="open" data-m="' + m + '">' + (dish.budget ? 'How it works' : 'For two') + '</button>' +
         '<button class="btn glass" data-act="change" data-m="' + m + '">Change</button></div></li>';
+      continue;
+    }
+    if (dish && dish.goesWith) {            // nothing of its own here: it is part of another dish of the day
+      h += '<li class="mo with"><button class="mo-main" data-act="open" data-m="' + m + '">' + plate(dish) + '<span class="mo-txt"><span class="eyebrow">' + esc(label) + '</span><strong>' + esc(dish.name) + '</strong></span></button></li>';
       continue;
     }
     h += '<li class="mo' + (st === 'y' ? ' had' : st === 'x' ? ' other' : '') + '"><button class="mo-main" data-act="' + (dish ? 'open' : 'change') + '" data-m="' + m + '">' + plate(dish) +
@@ -261,7 +265,7 @@ function sheetDish() {
     '<p class="about">' + esc(dish.about) + '</p><p class="chips">' + chips(dish) + '</p></div>';
   if (dish.budget) {
     h += '<ul class="steps">' + dish.guide.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul>' +
-      '<p class="budget">A budget, not a recipe: ' + DATA.people.map((p, i) => '<b class="p' + i + '">' + esc(p) + ' up to ' + dish.budget[i] + ' kcal</b>').join(' · ') + '</p>';
+      (dish.goesWith ? '' : '<p class="budget">A budget, not a recipe: ' + DATA.people.map((p, i) => '<b class="p' + i + '">' + esc(p) + ' up to ' + dish.budget[i] + ' kcal</b>').join(' · ') + '</p>');
   } else {
     h += '<div class="seg" role="group" aria-label="Portions for"><button data-act="view" data-v="both" class="' + (S.view === 'both' ? 'on' : '') + '">For two</button>' +
       DATA.people.map((p, i) => '<button data-act="view" data-v="' + i + '" class="' + (S.view === i ? 'on' : '') + '">' + esc(p) + '</button>').join('') + '</div>';
@@ -271,6 +275,7 @@ function sheetDish() {
     if (dish.tip) h += '<p class="tip"><b>For the cook</b>' + esc(dish.tip) + '</p>';
     if (dish.steps.length) h += '<details class="method"><summary>Full method</summary><ol>' + dish.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol></details>';
   }
+  if (dish.goesWith) return h + '</div>';
   h += '</div><footer class="acts">';
   if (sheet.date <= t) h += '<button class="btn ' + (st === 'y' ? 'line' : 'solid') + '" data-act="tick" data-m="' + sheet.m + '">' + CHECK + (st === 'y' ? 'Had it · undo' : 'Had it') + '</button>';
   h += '<button class="btn line" data-act="change" data-m="' + sheet.m + '">Change dish</button>';
@@ -281,10 +286,10 @@ function sheetPick() {
   const wk = E.weekOf(sheet.date), w = week(wk), day = E.dayIndex(sheet.date), cur = (w.plan[day] || {})[sheet.m], t = todayStr();
   let h = '<header class="bar"><button class="x" data-act="close" aria-label="Close">Close</button><span>' + esc(MOM[sheet.m].label + ' · ' + (sheet.date === t ? 'today' : DATA.days[day])) + '</span></header><div class="body">' +
     '<h2 class="ask">What do you feel like?</h2><ul class="opts">';
-  const rows = E.IN[sheet.m].map(d => {
+  const rows = E.IN[sheet.m].filter(d => !d.goesWith || d.id === cur).map(d => {
     const why = d.id === cur ? null : E.blocked(w.plan, day, sheet.m, d);
     const other = d.id === cur ? -1 : E.plannedOn(w.plan, sheet.m, d.id, day);
-    const canSwap = other >= 0 && E.addDays(wk, other) >= t && !doneOf(E.addDays(wk, other), sheet.m) && !!E.swap(w.plan, day, other, sheet.m);
+    const canSwap = other >= 0 && E.addDays(wk, other) >= t && !doneOf(E.addDays(wk, other), sheet.m) && !!E.swap(w.plan, day, other, sheet.m, wk);
     return { d: d, why: other >= 0 && canSwap ? null : why, other: other, canSwap: canSwap };
   });
   rows.sort((a, b) => (a.why ? 1 : 0) - (b.why ? 1 : 0));
@@ -347,7 +352,7 @@ document.addEventListener('click', ev => {
   else if (a === 'view') { S.view = b.dataset.v === 'both' ? 'both' : +b.dataset.v; save(); drawSheet(); }
   else if (a === 'pick') {
     const wk = E.weekOf(sheet.date), w = week(wk), day = E.dayIndex(sheet.date);
-    setPlan(wk, b.dataset.swap !== undefined ? (E.swap(w.plan, day, +b.dataset.swap, sheet.m) || w.plan) : E.place(w.plan, day, sheet.m, b.dataset.id, wk));
+    setPlan(wk, b.dataset.swap !== undefined ? (E.swap(w.plan, day, +b.dataset.swap, sheet.m, wk) || w.plan) : E.place(w.plan, day, sheet.m, b.dataset.id, wk));
     draw(true); open('dish', sheet.date, sheet.m);
   }
   else if (a === 'who') { open('who'); }

@@ -34,8 +34,29 @@ function makeEngine(DATA) {
   function gramsWeek(plan, tag, who) { let g = 0; for (let d = 0; d < 7; d++) for (const m of MOMS) { const x = dishAt(plan, d, m); if (x && x.grams[tag]) g += x.grams[tag][who]; } return g; }
   function whereIs(plan, tag) { const out = []; for (let d = 0; d < 7; d++) for (const m of MOMS) if (has(dishAt(plan, d, m), tag)) out.push([d, m]); return out; }
 
+  /* A dish that goes with another (the TV snack that is part of the social dinner) fills its moment on that dish's day. */
+  const FOLLOW = {}; DATA.dishes.forEach(d => { if (d.goesWith) (FOLLOW[d.goesWith] = FOLLOW[d.goesWith] || []).push(d); });
+  function leads(plan, day, f) { const main = DISH[f.goesWith]; return !!main && (plan[day] || {})[main.m] === main.id; }
+  function settle(plan, weekKey) {       // onto the day its dish is on, and off the day its dish left
+    for (let d = 0; d < 7; d++) for (const m of MOMS) {
+      const lead = IN[m].find(f => f.goesWith && leads(plan, d, f)), cur = DISH[plan[d][m]];
+      if (lead) plan[d][m] = lead.id;
+      else if (cur && cur.goesWith) {
+        delete plan[d][m];
+        const r = rng(hash(weekKey + '|fill|' + d + m));
+        const pick = shuffled(IN[m], r).find(x => !x.budget && !x.leftover && !used(plan, x) && !blocked(plan, d, m, x)) ||
+                     shuffled(IN[m], r).find(x => !x.budget && !x.leftover && !blocked(plan, d, m, x));
+        if (pick) plan[d][m] = pick.id;
+      }
+    }
+    return plan;
+  }
+
   /* Why a dish cannot go on (day, moment), given the rest of the week. null = it can. */
   function blocked(plan, day, m, dish) {
+    if (dish.goesWith) return leads(plan, day, dish) ? null : 'Only with the ' + DISH[dish.goesWith].name.toLowerCase();
+    const lead = IN[m].find(f => f.goesWith && leads(plan, day, f));
+    if (lead) return lead.name;
     if (dish.days && dish.days.indexOf(day) < 0) return 'Only on ' + dish.days.map(i => DAYS[i]).join(' and ');
     if (dish.cook === 'sunday' && day < 1) return 'Made in the Sunday cook-up, so from Sunday on';
     const rest = plan.map((p, i) => { if (i !== day) return p; const c = Object.assign({}, p); delete c[m]; return c; });
@@ -68,18 +89,18 @@ function makeEngine(DATA) {
       }
     }
     next[day][m] = id;
-    return next;
+    return settle(next, weekKey);
   }
   /* Where else this week the same dish sits in the same moment (so the picker can swap the two days). */
   function plannedOn(plan, m, id, notDay) { for (let d = 0; d < 7; d++) if (d !== notDay && (plan[d] || {})[m] === id) return d; return -1; }
-  function swap(plan, dayA, dayB, m) {
+  function swap(plan, dayA, dayB, m, weekKey) {
     const next = plan.map(p => Object.assign({}, p));
     const a = next[dayA][m], b = next[dayB][m];
     if (b) next[dayA][m] = b; else delete next[dayA][m];
     if (a) next[dayB][m] = a; else delete next[dayB][m];
     if (b && blocked(next, dayA, m, DISH[b])) return null;
     if (a && blocked(next, dayB, m, DISH[a])) return null;
-    return next;
+    return settle(next, weekKey || '');
   }
   function used(plan, dish) { for (let d = 0; d < 7; d++) for (const m of MOMS) { const x = dishAt(plan, d, m); if (x && (x.id === dish.id || (dish.family && x.family === dish.family && x.m === dish.m))) return true; } return false; }
 
@@ -87,7 +108,7 @@ function makeEngine(DATA) {
   function attempt(r) {
     const plan = Array.from({ length: 7 }, () => ({}));
     const social = IN.dinner.find(d => has(d, 'social'));
-    if (social) plan[DATA.socialDay].dinner = social.id;
+    if (social) { plan[DATA.socialDay].dinner = social.id; (FOLLOW[social.id] || []).forEach(f => { plan[DATA.socialDay][f.m] = f.id; }); }
     const free = []; for (let d = 0; d < 7; d++) if (!plan[d].dinner) free.push(d);
     const pool = shuffled(IN.dinner.filter(d => !d.budget), r);
 
@@ -208,7 +229,7 @@ function makeEngine(DATA) {
       fresh = fresh || propose(weekKey);
       out[d][m] = fresh[d][m];
     }
-    return out;
+    return settle(out, weekKey);
   }
 
   /* ---------- week counters, as shown on Today ---------- */

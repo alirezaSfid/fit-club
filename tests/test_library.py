@@ -4,7 +4,7 @@ from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, FOOD_TAGS, STATU
 from data.foods import F
 from data.products import P, PANTRY, SHOPS, AISLES, SHOP_TRIP
 from data.recipes import RECIPES, SAME_AS
-from fitclub.calc import dish_tot, tags, day_range, everyday, by_moment, TARGETS, ANA_FLOOR, MOMENT_IDS, PEOPLE
+from fitclub.calc import dish_tot, tags, day_range, moment_range, everyday, by_moment, TARGETS, ANA_FLOOR, MOMENT_IDS, PEOPLE
 
 FINAL = STATUS == "final"
 WHO = [(0, "Alireza"), (1, "Ana")]
@@ -94,6 +94,13 @@ def test_leftover_lunches_have_their_dinner():
             assert any(x["moment"] == "dinner" and x.get("family") == d["family"] for x in DISHES), d["id"]
 
 
+def test_what_goes_with_a_dish_names_a_dish_of_another_moment():
+    by_id = {d["id"]: d for d in DISHES}
+    for d in DISHES:
+        if d.get("goes_with"):
+            assert d["goes_with"] in by_id and by_id[d["goes_with"]]["moment"] != d["moment"], d["id"]
+
+
 def test_recipes_point_at_real_dishes():
     ids = {d["id"] for d in DISHES}
     assert set(RECIPES) | set(SAME_AS) <= ids
@@ -117,6 +124,23 @@ def test_any_combination_lands_in_the_day_band(who, name):
 @pytest.mark.parametrize("who,name", WHO)
 def test_any_combination_reaches_the_protein_floor(who, name):
     assert day_range(who)[2] >= TARGETS[who]["p"], name
+
+
+@needs_final
+@pytest.mark.parametrize("who,name", WHO)
+def test_a_budget_meal_keeps_its_day_in_the_band(who, name):
+    """A day with a budget meal, and what goes with it, in place of the everyday dishes of those moments."""
+    t = TARGETS[who]
+    for b in DISHES:
+        if not b.get("budget") or b.get("goes_with"):
+            continue
+        fixed = {b["moment"]: b["budget"][who][0]}
+        for f in DISHES:
+            if f.get("goes_with") == b["id"]:
+                fixed[f["moment"]] = f["budget"][who][0] if f.get("budget") else dish_tot(f, who)[0]
+        lo = sum(fixed.get(m, moment_range(m, who)[0]) for m in MOMENT_IDS)
+        hi = sum(fixed.get(m, moment_range(m, who)[1]) for m in MOMENT_IDS)
+        assert t["lo"] <= lo and hi <= t["hi"], f"{name}: a day with {b['id']} ranges {lo:.0f}–{hi:.0f} kcal, band {t['lo']}–{t['hi']}"
 
 
 @needs_final

@@ -36,6 +36,8 @@ A dish
   ahead     what to do the evening before
   family    links the dinner and lunch versions of one dish
   leftover  True on a lunch that is the second portion of last night's dinner of the same family (cook double)
+  goes_with the id of another dish: this one fills its own moment on the day that dish is on the menu, and only
+            then. It cannot be picked. (The social dinner is dinner and the TV snack in one.)
   guide     the lines shown for a budget meal
 """
 
@@ -284,6 +286,9 @@ D("saffron", "tv", "Frozen saffron skyr",
 D("fruit", "tv", "Orange and pomegranate",
   [("Sinaasappel", 200, 150), ("Granaatappelpitjes", 120, 75), ("Pistache", 8, 6)],
   icon="🍊", about="A fruit bowl with pistachios and tea.")
+D("social-tv", "tv", "Part of the social dinner",
+  budget=((0, 0, 0), (0, 0, 0)), icon="🥂", about="The social dinner is dinner and the TV snack in one.", goes_with="social",
+  guide=["Nothing after the social dinner.", "Tomorrow is a normal day."])
 D("dessert", "tv", "Sunday dessert",
   budget=((250, 5, 1), (180, 4, 1)), icon="🍰", about="Ana's baking, a pastry from a good baker, or bastani from the Iranian shop.",
   days=("Sunday",), tags=["treat"],
