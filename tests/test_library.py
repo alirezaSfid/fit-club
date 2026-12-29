@@ -1,6 +1,6 @@
 """The dish library: the data is whole, and a final library keeps every free combination inside the day band."""
 import pytest
-from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, FOOD_TAGS, STATUS, SOCIAL_DAY
+from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, FOOD_TAGS, STATUS, SOCIAL_DAY, PLANNED
 from data.foods import F
 from data.products import P, PANTRY, SHOPS, AISLES, SHOP_TRIP, STOP_ROTA, STOP_START
 from data.recipes import RECIPES, SAME_AS
@@ -100,6 +100,16 @@ def test_what_goes_with_a_dish_names_a_dish_of_another_moment():
     for d in DISHES:
         if d.get("goes_with"):
             assert d["goes_with"] in by_id and by_id[d["goes_with"]]["moment"] != d["moment"], d["id"]
+
+
+def test_a_week_planned_by_hand_is_whole():
+    import datetime
+    moment_of = {d["id"]: d["moment"] for d in DISHES}
+    for wk, days in PLANNED.items():
+        assert datetime.date.fromisoformat(wk).weekday() == 5, wk          # a Saturday
+        assert len(days) == 7, wk
+        for day in days:
+            assert [moment_of.get(i) for i in day] == list(MOMENT_IDS), (wk, day)
 
 
 def test_recipes_point_at_real_dishes():

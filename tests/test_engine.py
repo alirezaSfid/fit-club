@@ -27,20 +27,21 @@ for (let i = 0; i < 26; i++) {
   const stopsUsed = [...new Set(plan.flatMap(p => E.MOMS.flatMap(m => E.DISH[p[m]].rows.map(r => DATA.foods[r[0]].shop).filter(sh => shopTrip[sh]))))];
   const planned = DATA.counters.map(c => dinners.filter(x => x.tags.includes(c.tag)).length);
   const unsuited = plan.map((p, d) => E.MOMS.filter(m => { const x = E.DISH[p[m]]; return m !== 'lunch' && ((x.suits === 'weekend' && d > 1) || (x.suits === 'workday' && d < 2)); }).map(m => d + ':' + p[m])).flat();
-  out.weeks.push({ wk, same: JSON.stringify(plan) === JSON.stringify(again), holes: plan.reduce((n, p) => n + E.MOMS.filter(m => !p[m]).length, 0),
+  out.weeks.push({ wk, byHand: !!(DATA.planned || {})[wk], asWritten: !(DATA.planned || {})[wk] || JSON.stringify(plan) === JSON.stringify(DATA.planned[wk]), same: JSON.stringify(plan) === JSON.stringify(again), holes: plan.reduce((n, p) => n + E.MOMS.filter(m => !p[m]).length, 0),
     week: DATA.counters.map(c => E.countWeek(plan, c.tag)), grams: DATA.counters.map(c => c.maxGrams ? [E.gramsWeek(plan, c.tag, 0), E.gramsWeek(plan, c.tag, 1)] : null),
     perDay, blocked, need, listed, wrongTrip, planned, unsuited, stopsUsed, stop: E.stopOf(wk), sundayPots: plan.map((p, d) => E.MOMS.filter(m => (E.DISH[p[m]] || {}).cook === 'sunday').length ? d : -1).filter(d => d >= 0) });
   wk = E.addDays(wk, 7);
 }
 // moving the social dinner, and swapping two days
-const p = E.propose('2027-01-02'), social = DATA.dishes.find(d => d.tags.includes('social'));
-const moved = E.place(p, 4, 'dinner', social.id, '2027-01-02');
+const own = out.weeks.find(w => !w.byHand).wk;      // a week the app proposes itself
+const p = E.propose(own), social = DATA.dishes.find(d => d.tags.includes('social'));
+const moved = E.place(p, 4, 'dinner', social.id, own);
 out.moved = { count: E.countWeek(moved, 'social'), on: moved[4].dinner, old: moved[DATA.socialDay].dinner };
 const withIt = DATA.dishes.filter(d => d.goesWith === social.id);
 out.follow = withIt.map(f => ({ proposed: p[DATA.socialDay][f.m] === f.id, onlyThere: p.filter(x => x[f.m] === f.id).length === 1,
   movedTo: moved[4][f.m] === f.id, leftOld: !!E.DISH[moved[DATA.socialDay][f.m]] && moved[DATA.socialDay][f.m] !== f.id,
   refused: !!E.blocked(p, DATA.socialDay, f.m, DATA.dishes.find(d => d.m === f.m && !d.goesWith && !d.budget)) }));
-const back = E.swap(moved, 4, DATA.socialDay, 'dinner', '2027-01-02');
+const back = E.swap(moved, 4, DATA.socialDay, 'dinner', own);
 out.followSwap = withIt.map(f => !!back && back[DATA.socialDay][f.m] === f.id && back[4][f.m] !== f.id && !!E.DISH[back[4][f.m]]);
 const sw = E.swap(p, 2, 5, 'dinner');
 out.swap = sw ? { a: sw[2].dinner === p[5].dinner, b: sw[5].dinner === p[2].dinner } : null;
@@ -118,14 +119,14 @@ def test_one_trip_shops_are_on_their_trip_only(run):
 
 def test_the_proposal_keeps_evenings_for_the_favourites(run):
     data, out = run
-    for w in out["weeks"]:
+    for w in (w for w in out["weeks"] if not w["byHand"]):
         for i, c in enumerate(data["counters"]):
             if c.get("planDinners") is not None:
                 assert w["planned"][i] <= c["planDinners"], (w["wk"], c["tag"], w["planned"][i])
 
 
 def test_the_proposal_follows_weekend_and_workday(run):
-    assert all(not w["unsuited"] for w in run[1]["weeks"]), [w["unsuited"] for w in run[1]["weeks"] if w["unsuited"]]
+    assert all(not w["unsuited"] for w in run[1]["weeks"] if not w["byHand"]), [w["unsuited"] for w in run[1]["weeks"] if w["unsuited"]]
 
 
 def test_what_goes_with_the_social_dinner_follows_it(run):
@@ -137,7 +138,7 @@ def test_what_goes_with_the_social_dinner_follows_it(run):
 
 def test_the_proposal_does_not_pass_a_planned_maximum(run):
     data, out = run
-    for w in out["weeks"]:
+    for w in (w for w in out["weeks"] if not w["byHand"]):
         for i, c in enumerate(data["counters"]):
             if c.get("planMax") is not None:
                 assert w["week"][i] <= c["planMax"], (w["wk"], c["tag"], w["week"][i])
@@ -148,5 +149,9 @@ def test_a_proposed_week_makes_one_extra_stop_and_uses_it(run):
     if not data["stops"]["rota"]:
         pytest.skip("no extra stops in this library")
     assert {w["stop"] for w in out["weeks"]} == set(data["stops"]["rota"])
-    for w in out["weeks"]:
+    for w in (w for w in out["weeks"] if not w["byHand"]):
         assert w["stopsUsed"] == [w["stop"]], (w["wk"], w["stop"], w["stopsUsed"])
+
+
+def test_a_week_planned_by_hand_is_proposed_as_written(run):
+    assert all(w["asWritten"] for w in run[1]["weeks"])

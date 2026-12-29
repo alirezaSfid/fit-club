@@ -225,6 +225,8 @@ function makeEngine(DATA) {
   }
 
   function propose(weekKey) {
+    const byHand = (DATA.planned || {})[weekKey];           // a week that was planned by hand is proposed as written
+    if (byHand && byHand.length === 7 && byHand.every(p => MOMS.every(m => DISH[p[m]] && DISH[p[m]].m === m))) return byHand.map(p => Object.assign({}, p));
     const base = hash(weekKey + '|' + DATA.dishes.length);
     let best = null, bestScore = 1e9;
     for (let i = 0; i < 40 && bestScore > 0; i++) {

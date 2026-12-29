@@ -88,6 +88,20 @@ TRIPS = [
 SOCIAL_DAY = "Saturday"     # where the proposal puts the social dinner; the clients move it when the party is elsewhere
 LEFTOVER_LUNCHES = 3        # the proposal plans at most this many "cook double" lunches a week
 
+# A week that was planned by hand: for that Saturday's week the app proposes exactly this instead of its own week.
+# Seven days, Saturday to Friday; the five moments in order. Swapping stays free. Remove a week when it is over.
+PLANNED = {
+    "2027-01-02": [     # the first week of the menu (plan/first-week.md): no social dinner, New Year's Eve was it
+        ("cottage-toast", "salad-chicken", "dates", "steak", "icecream"),
+        ("omelet", "soup-jo", "chocolate", "chelo", "chips"),
+        ("cottage-toast", "salad-nicoise", "applepb", "zereshk", "chickpeas"),
+        ("pb-banana", "zereshk-lunch", "ardeh", "tacos", "fruit"),
+        ("spread", "sandwich", "dates", "pasta", "hummus-dip"),
+        ("smoothie", "pasta-lunch", "fruit-pistachio", "fesenjan", "icecream"),
+        ("cottage-toast", "tuna-toast", "applepb", "pizza", "chickpeas"),
+    ],
+}
+
 DISHES = []
 
 
