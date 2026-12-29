@@ -123,6 +123,7 @@ function makeEngine(DATA) {
       order.forEach((dish, i) => {
         const day = free[i];
         if (dish.cook === 'sunday' && (day < 1 || day > 5)) cost += 100;
+        if (dish.days && dish.days.indexOf(day) < 0) cost += 100;
         if (i > 0 && free[i - 1] === day - 1) {
           const prev = order[i - 1];
           if (DATA.counters.some(c => has(dish, c.tag) && has(prev, c.tag))) cost += 3;
@@ -139,7 +140,7 @@ function makeEngine(DATA) {
       const ok = shuffled(IN[m], r).filter(d => (!d.budget || d.days) && !d.leftover).filter(d => !blocked(plan, day, m, d));
       const today = MOMS.map(x => dishAt(plan, day, x)).filter(Boolean);
       const times = d => { let n = 0; for (let i = 0; i < 7; i++) for (const x of MOMS) { const y = dishAt(plan, i, x); if (y && (y.id === d.id || (d.family && y.family === d.family))) n++; } return n; };
-      const score = d => (prefer(d) ? 0 : 8) + (yesterday && yesterday.id === d.id ? 4 : 0) +
+      const score = d => (prefer(d) ? 0 : 8) - (d.days ? 16 : 0) + (yesterday && yesterday.id === d.id ? 4 : 0) +     // a dish of this day only comes first, at any moment
                          (today.some(x => x.family && x.family === d.family) ? 6 : 0) + times(d);
       ok.sort((a, b) => score(a) - score(b));
       if (ok[0]) plan[day][m] = ok[0].id;
@@ -151,7 +152,7 @@ function makeEngine(DATA) {
       const second = last && last.family ? IN.lunch.find(d => d.leftover && d.family === last.family) : null;
       if (second && leftovers < DATA.leftoverLunches && !blocked(plan, day, 'lunch', second)) { plan[day].lunch = second.id; leftovers++; }
       else pick(day, 'lunch', d => !(last && last.family && last.family === d.family));
-      pick(day, 'tea', d => !!d.days);
+      pick(day, 'tea', () => true);
       pick(day, 'tv', () => true);
     }
     return plan;
