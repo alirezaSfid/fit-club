@@ -12,6 +12,6 @@ document to whoever knows its code, and nothing else:
       ".write": "$home.length >= 24"
     } } } }
 
-What is stored there: dish picks, shopping ticks, "had it" ticks and gym dates. No names, weights or other details.
+What is stored there: dish picks, shopping ticks, "had it" ticks and the kind of day moved (circuit or walk). No names, weights or other details.
 """
 SYNC_URL = ""

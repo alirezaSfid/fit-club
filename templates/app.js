@@ -3,8 +3,8 @@
      who    0 = Alireza, 1 = Ana (whose phone this is)
      view   portions shown on a dish: "both", 0 or 1
      weeks  { "<Saturday date>": { plan: [7 × {moment: dishId}], done: {who: {"day:moment": "y" | "x"}}, shop: {tripId: {food: true}} } }
-     gym    { who: { next: "<workout name>", log: ["YYYY-MM-DD", …] } }   the workouts done (the Move tab)
-     home   the household code, once the two phones share (see sync.js). weeks and gym are the shared part. */
+     moves  { who: { "YYYY-MM-DD": "<kind of day>" } }   the Move tab: which kind of day it was
+     home   the household code, once the two phones share (see sync.js). weeks and moves are the shared part. */
 'use strict';
 const E = makeEngine(DATA);
 const $ = (s, el) => (el || document).querySelector(s);
@@ -20,15 +20,13 @@ try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
 if (S.who !== 0 && S.who !== 1) S.who = null;
 if (S.view !== 0 && S.view !== 1) S.view = 'both';
 S.weeks = S.weeks || {};
-S.gym = S.gym || {};
-function gym() {
-  const g = S.gym[me()] || (S.gym[me()] = {});
-  if (!DATA.gym.days.some(d => d.id === g.next)) g.next = DATA.gym.days[0].id;
-  g.log = g.log || []; return g;
-}
+S.moves = S.moves || {};
+delete S.gym;
+function moves() { return S.moves[me()] || (S.moves[me()] = {}); }
 function save() {
   const keep = E.addDays(todayStr(), -42);
   Object.keys(S.weeks).forEach(k => { if (k < keep) delete S.weeks[k]; });
+  Object.keys(S.moves).forEach(p => Object.keys(S.moves[p] || {}).forEach(d => { if (d < keep) delete S.moves[p][d]; }));
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode: the app still works, it just forgets */ }
 }
 let checked = {};
@@ -53,7 +51,6 @@ function minutes(t) { const p = t.split(':'); return +p[0] * 60 + +p[1]; }
 let tab = 'today';
 let sel = todayStr();                 // the day shown on Today
 let shopSel = 0;                      // which of the upcoming trips is open
-let gymPeek = null;                   // a session being looked at without making it "next"
 const POS = {};
 let sheet = null;                     // {kind: "dish" | "pick" | "who", date, m}
 
@@ -206,27 +203,32 @@ function viewShop() {
 
 /* ---------- Move ---------- */
 function viewMove() {
-  const G = DATA.gym, my = gym(), t = todayStr(), wk = E.weekOf(t), doneToday = my.log.indexOf(t) >= 0, many = G.days.length > 1;
-  const shown = many && gymPeek || my.next, ses = G.days.find(d => d.id === shown) || G.days[0];
-  const n = my.log.filter(d => d >= wk).length, lo = G.week[0], hi = G.week[1];
-  let h = '<header class="top"><div><p class="eyebrow">' + (lo === hi ? hi : lo + ' or ' + hi) + ' times a week</p><h1>' + (doneToday && shown === my.next ? 'Done for today' : esc(ses.id)) + '</h1></div></header>';
-  if (G.sample) h += '<p class="ribbon">Stand-in: what you do now. Your new routine is on its way.</p>';
-  if (many) h += '<div class="seg" role="group" aria-label="Workout">' + G.days.map(d => '<button data-act="peek" data-id="' + esc(d.id) + '" class="' + (d.id === shown ? 'on' : '') + '">' + esc(d.id) + (d.id === my.next ? ' · next' : '') + '</button>').join('') + '</div>';
-  h += '<section class="session">' + (ses.title ? '<p class="lede">' + esc(ses.title) + '</p>' : '') + '<ol>' + ses.rows.map(r =>
-    '<li><span class="ex">' + esc(r[0]) + '</span><span class="sets">' + esc(r[1] === '—' ? '' : r[1]) + '</span>' + (r[2] && r[2] !== '—' ? '<small>' + esc(r[2]) + '</small>' : '') + '</li>').join('') + '</ol>' +
-    (ses.after ? '<div class="finisher">' + ses.after + '</div>' : '') + '</section>';
-  if (shown === my.next) h += doneToday ? '<button class="btn line wide" data-act="gymundo">Trained today · undo</button>'
-    : '<button class="btn solid wide" data-act="gymdone">' + CHECK + (many ? 'Done. Next time is ' + esc(nextGym(ses.id)) : 'Trained today') + '</button>';
-  let dots = ''; for (let i = 0; i < Math.max(hi, n); i++) dots += '<i class="' + (i < n ? 'on' : '') + '"></i>';
-  const word = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
-  h += '<p class="sofar"><span class="dots' + (n >= lo ? ' ok' : '') + '">' + dots + '</span>This week: ' + n + (n === 1 ? ' workout' : ' workouts') + '.' +
-    (lo < hi ? ' ' + word[lo] + ' is good, ' + word[hi].toLowerCase() + ' is great.' : '') + '</p>';
-  h += '<section class="prose card"><h2>Every day</h2>' + G.daily + '</section>';
-  const folds = (G.intro ? [{ title: 'How a workout runs', html: G.intro }] : []).concat(G.more);
-  if (folds.length) h += '<section class="folds">' + folds.map(s => '<details><summary>' + esc(s.title) + '</summary><div class="prose">' + s.html + '</div></details>').join('') + '</section>';
+  const G = DATA.move, my = moves(), t = todayStr(), wk = E.weekOf(t), lo = G.week[0];
+  const kindOf = id => G.days.findIndex(d => d.id === id), count = G.days.map(() => 0);
+  let h = '<header class="top"><div><p class="eyebrow">' + esc(longDate(t)) + '</p><h1>' + (kindOf(my[t]) >= 0 ? 'Done for today' : 'Today’s move') + '</h1></div></header>';
+  if (G.ribbon) h += '<p class="ribbon">' + esc(G.ribbon) + '</p>';
+  if (G.intro) h += '<div class="lede">' + G.intro + '</div>';
+  let strip = '';
+  for (let i = 0; i < 7; i++) {
+    const d = E.addDays(wk, i), k = kindOf(my[d]);
+    if (k >= 0) count[k]++;
+    strip += '<span class="' + (d === t ? 'now' : d > t ? 'later' : '') + (k === 0 ? ' main' : k > 0 ? ' other' : '') + '"><small>' + DAY3[i] + '</small><i></i></span>';
+  }
+  const said = G.days.map((d, k) => d.id + ' ' + (k ? count[k] : count[0] < lo ? count[0] + ' of ' + lo : count[0] + (count[0] > lo ? ', a bonus' : ', a full week'))).join(' · ');
+  h += '<div class="mweek" role="img" aria-label="This week: ' + esc(said) + '">' + strip + '</div><p class="quiet">' + esc(said) + '</p>';
+  G.days.forEach((ses, k) => {
+    const on = my[t] === ses.id;
+    h += '<section class="session"><h2><i class="key ' + (k ? 'other' : 'main') + '"></i>' + esc(ses.id) + '</h2>' + (ses.title ? '<p class="lede">' + esc(ses.title) + '</p>' : '') +
+      '<ol>' + ses.rows.map(r => '<li><span class="ex">' + esc(r[0]) + '</span><span class="sets">' + esc(r[1] === '—' ? '' : r[1]) + '</span>' +
+        (r[2] && r[2] !== '—' ? '<small>' + esc(r[2]) + '</small>' : '') + '</li>').join('') + '</ol>' +
+      (ses.after ? '<div class="finisher">' + ses.after + '</div>' : '') +
+      '<button class="did" data-act="move" data-id="' + esc(ses.id) + '" aria-pressed="' + on + '">' + CHECK + (on ? 'Done today · undo' : 'I did this today') + '</button></section>';
+  });
+  if (G.footnote) h += '<p class="quiet">' + esc(G.footnote) + '</p>';
+  if (G.daily) h += '<section class="prose card"><h2>Every day</h2>' + G.daily + '</section>';
+  if (G.more.length) h += '<section class="folds">' + G.more.map(s => '<details><summary>' + esc(s.title) + '</summary><div class="prose">' + s.html + '</div></details>').join('') + '</section>';
   return h;
 }
-function nextGym(id) { const ids = DATA.gym.days.map(d => d.id); return ids[(ids.indexOf(id) + 1) % ids.length]; }
 
 /* ---------- Guide ---------- */
 function viewGuide() {
@@ -329,7 +331,7 @@ document.addEventListener('click', ev => {
   const tabBtn = ev.target.closest('.tabs button');
   if (tabBtn) {
     if (tabBtn.dataset.tab === tab) { MAIN.scrollTop = 0; if (tab === 'today') { sel = todayStr(); draw(); } return; }
-    POS[tab] = MAIN.scrollTop; tab = tabBtn.dataset.tab; gymPeek = null; draw(); return;
+    POS[tab] = MAIN.scrollTop; tab = tabBtn.dataset.tab; draw(); return;
   }
   if (ev.target === VEIL && sheet && sheet.kind !== 'who') { close(); return; }
   const b = ev.target.closest('[data-act]');
@@ -357,12 +359,10 @@ document.addEventListener('click', ev => {
     b.classList.toggle('got', !!ticks[b.dataset.f]); b.setAttribute('aria-pressed', !!ticks[b.dataset.f]); save();
     share(['weeks', x.wk, 'shop', x.trip.id], syncKeys.encodeKey(b.dataset.f), ticks[b.dataset.f] || null);
   }
-  else if (a === 'peek') { gymPeek = b.dataset.id === gym().next ? null : b.dataset.id; draw(true); }
-  else if (a === 'gymdone' || a === 'gymundo') {
-    const my = gym(), ids = DATA.gym.days.map(d => d.id), keep = E.addDays(todayStr(), -42);
-    my.log = my.log.filter(d => d !== todayStr() && d >= keep);
-    if (a === 'gymdone') { my.log.push(todayStr()); my.next = nextGym(my.next); } else my.next = ids[(ids.indexOf(my.next) + ids.length - 1) % ids.length];
-    save(); share(['gym'], me(), my); draw(true);
+  else if (a === 'move') {
+    const my = moves(), t = todayStr(), v = my[t] === b.dataset.id ? null : b.dataset.id;
+    if (v) my[t] = v; else delete my[t];
+    save(); share(['moves', me()], t, v); draw(true);
   }
   else if (a === 'share-new') { S.home = syncKeys.newCode(() => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296); save(); startSync(); draw(true); }
   else if (a === 'share-ask') { open('join'); }
@@ -401,8 +401,8 @@ function adopt(d) {                    // the shared document arrived or changed
     Object.keys(asMap(r.done)).forEach(p => { done[p] = Object.assign({}, asMap(r.done)[p]); });
     next[wk] = { plan: r.plan ? Array.from({ length: 7 }, (_, i) => Object.assign({}, rp[i] || {})) : old.plan, done: done, shop: shop };
   });
-  S.weeks = next; S.gym = {};
-  Object.keys(asMap(d.gym)).forEach(p => { const g = asMap(d.gym)[p] || {}; S.gym[p] = { next: g.next, log: Object.keys(asMap(g.log)).map(k => asMap(g.log)[k]) }; });
+  S.weeks = next; S.moves = {};
+  Object.keys(asMap(d.moves)).forEach(p => { S.moves[p] = Object.assign({}, asMap(d.moves)[p]); });
   checked = {}; save();
   const wk = E.weekOf(todayStr()), rp = asMap((remote[wk] || {}).plan);     // freeze this week, so a later menu update cannot reshuffle it
   if (![0, 1, 2, 3, 4, 5, 6].every(i => E.MOMS.every(m => E.DISH[(rp[i] || {})[m]]))) SYNC.push(['weeks', wk], 'plan', week(wk).plan);
@@ -414,7 +414,7 @@ function startSync() {
     status: st => { SYNCSTATE = st; const el = document.getElementById('syncline'); if (el) el.textContent = syncLine(); } });
   if (S.joined !== S.home) {           // first time on this phone: hand over what only this phone knows
     Object.keys(S.weeks).forEach(wk => { const mine = (S.weeks[wk].done || {})[me()] || {}; Object.keys(mine).forEach(k => SYNC.push(['weeks', wk, 'done', me()], k, mine[k])); });
-    if (S.gym[me()]) SYNC.push(['gym'], me(), S.gym[me()]);
+    Object.keys(S.moves[me()] || {}).forEach(d => SYNC.push(['moves', me()], d, S.moves[me()][d]));
     S.joined = S.home; save();
   }
   SYNC.listen();

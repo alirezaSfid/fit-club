@@ -45,6 +45,7 @@ const WIDTHS = [360, 390, 430];
     await page.click('.acts [data-act=tick]'); await check('ticked');
     await page.click('.week .day:nth-of-type(6)'); await check('other-day');
     for (const t of ['shop', 'move', 'guide']) { await page.click(`.tabs [data-tab=${t}]`); await check(t); }
+    await page.click('.tabs [data-tab=move]'); await page.click('.did'); await check('moved');
     await page.click('.tabs [data-tab=shop]'); await page.click('.it'); await page.click('.seg button:last-child'); await check('pantry');
     await ctx.close();
   }

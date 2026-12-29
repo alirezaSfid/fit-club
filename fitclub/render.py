@@ -22,7 +22,8 @@ FONTS = [  # family, file, weight, style, unicode-range (None = the font's own)
 
 
 def md(text):
-    return markdown.markdown(text, extensions=["tables"])
+    """Markdown as HTML; a link to another site opens outside the app."""
+    return markdown.markdown(text, extensions=["tables"]).replace('<a href="http', '<a target="_blank" rel="noopener" href="http')
 
 
 def steps(text):
@@ -67,12 +68,14 @@ def front(path):
 
 
 def training():
-    """data/training.md → the daily card, the workouts as data, and the rest as readable sections.
-    Under "## Workout", every "### Name — one line" block with a table (step | how much | note) is one workout;
-    with more than one the app takes them in turn. Text before the first block and after a table is shown as written."""
+    """data/training.md → the Move tab.
+    Under "## Workout", every "### Name — one line" block with a table (step | how much | note) is one kind of day.
+    The first is the workout that `week:` counts; the others are the lighter days. Each day the phone ticks one of them.
+    Text before the first block is the line under the title; text after a table is shown under it.
+    "## Every day" (optional) is a card, any other "##" section a fold. Top of the file: week, ribbon, footnote."""
     meta, secs = front("data/training.md"), sections("data/training.md")
     by = dict(secs)
-    blocks = re.split(r"(?m)^### ", by["Workout"])
+    blocks = re.split(r"(?m)^### ", by.get("Workout", ""))
     days = []
     for block in blocks[1:]:
         head, _, rest = block.partition("\n")
@@ -81,12 +84,13 @@ def training():
         rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in lines if l.startswith("|") and not set(l) <= set("|-: ")][1:]
         after = "\n".join(l for l in lines if not l.startswith("|")).strip()
         days.append(dict(id=name.strip(), title=line.strip(), rows=[(r + ["", ""])[:3] for r in rows], after=md(after) if after else ""))
-    lo, _, hi = meta.get("week", "3").partition("-")
-    week = [int(lo), int(hi or lo)]
+    lo, _, hi = meta.get("week", "").partition("-")
+    week = [int(lo), int(hi or lo)] if lo.strip().isdigit() and (hi or lo).strip().isdigit() else [0, 0]
     if not days or len({d["id"] for d in days}) != len(days) or not all(d["rows"] for d in days) or not 1 <= week[0] <= week[1] <= 7:
-        raise SystemExit("data/training.md needs a 'week: 2-3' line and at least one '### Name' workout with a table under '## Workout'")
-    return dict(sample=meta.get("status") == "sample", week=week, daily=md(by["Every day"]), intro=md(blocks[0].strip()) if blocks[0].strip() else "",
-                days=days, more=[dict(title=t, html=md(b)) for t, b in secs if t not in ("Every day", "Workout")])
+        raise SystemExit("data/training.md needs a 'week: 2-3' line and at least one '### Name' block with a table under '## Workout'")
+    return dict(ribbon=meta.get("ribbon", ""), footnote=meta.get("footnote", ""), week=week, intro=md(blocks[0].strip()) if blocks[0].strip() else "",
+                daily=md(by["Every day"]) if "Every day" in by else "", days=days,
+                more=[dict(title=t, html=md(b)) for t, b in secs if t not in ("Every day", "Workout")])
 
 
 def app_data():
@@ -119,7 +123,7 @@ def app_data():
         foods=foods, shops=[dict(id=s, label=SHOP_LABELS.get(s, s)) for s in SHOPS], aisles=AISLES,
         pantry=[dict(name=f, pack=lab) for f, (_g, lab) in PANTRY.items() if f in used and f != "Berberis (zereshk)"],
         persian=[dict(name=a, use=b, buy=c) for a, b, c in PERSIAN], spices=SPICES,
-        gym=training(), guide=[dict(title=t, html=md(b)) for t, b in sections("data/guide.md")], sync=dict(url=SYNC_URL))
+        move=training(), guide=[dict(title=t, html=md(b)) for t, b in sections("data/guide.md")], sync=dict(url=SYNC_URL))
 
 
 def build():

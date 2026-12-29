@@ -67,6 +67,13 @@ const { makeDb, serve } = require('./fake_db.js');
     await until(async () => (await A.page.getAttribute('.it[data-f="Iraans/Turks brood"]', 'aria-pressed')) === 'true', 'A sees the tick for the bread (a name with a slash)');
   }
 
+  // A ticks today's move; it reaches the database under A's number and B's phone keeps it for A, not for itself
+  await A.page.click('.tabs [data-tab=move]'); await A.page.click('.did');
+  await until(async () => { const m = (db.out(db.get(['homes', code])) || {}).moves || {}; return !!(m[0] || {})['2026-12-29'] && !m[1]; }, 'A\'s move reached the database');   // an array or a map, as the database likes
+  await until(async () => { const m = await B.page.evaluate(() => JSON.parse(localStorage.getItem('fc5')).moves || {}); return !!(m['0'] || {})['2026-12-29'] && !(m['1'] || {})['2026-12-29']; }, 'B\'s phone knows A moved today');
+  await B.page.click('.tabs [data-tab=move]');
+  ok((await B.page.getAttribute('.did', 'aria-pressed')) === 'false', 'B\'s own move is still unticked');
+
   // A loses the connection, changes the tea, and gets it back
   await A.page.click('.tabs [data-tab=today]'); await B.page.click('.tabs [data-tab=today]');
   await A.ctx.setOffline(true);

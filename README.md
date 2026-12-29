@@ -8,7 +8,7 @@ The phone app for two people who share their meals, served by GitHub Pages from 
 - **Today.** The five moments of the day. The next one is the blue tile, with your own grams. One tap says "had it"; another opens the dish (portions for two, a tip for the cook, the full method) or swaps it.
 - **The week is proposed, never imposed.** The app fills the week from the dish library and keeps the balance (red meat, fish, legumes, one social dinner). Change any dish; picking one that is planned on another day swaps the two days, so the shopping stays the same.
 - **Shop.** The next two trips, shop by shop, computed from the dishes that are on the menu. Plus the cupboard and the monthly Iranian shop.
-- **Move.** The workout as it is really done, one tap for "trained today", how many this week, and the daily walking.
+- **Move.** Every day one move: a circuit day or a walk day. One tap says which it was, and a strip shows the week.
 - **Guide.** The six rules and the life rules (social dinner, parties, travel, office day).
 
 No calories on screen: the arithmetic lives in the data and the tests.
@@ -55,22 +55,28 @@ Rules for whoever edits the data:
 
 ## Change the workout
 
-`data/training.md` is the Move tab. At the top, between two `---` lines: `week: 2-3` (how many workouts a week) and, while it is a stand-in, `status: sample`.
+`data/training.md` is the Move tab. At the top, between two `---` lines:
 
-Under `## Workout`, each `### Name — one line about it` followed by a table (step | how much | note) is one workout. With one workout the screen shows it and a "Trained today" button; with several the app takes them in turn. Text after a table is shown under it. `## Every day` is the walking card, and any other `##` section becomes a fold at the bottom.
+- `week: 2-3`: how many workouts make a week (the second number is the bonus).
+- `ribbon:` a line shown at the top while the routine is not final. Remove it when it is.
+- `footnote:` one quiet line under the cards.
+
+Under `## Workout`, the text before the first block is the line under the title. Each `### Name — one line about it` followed by a table (step | how much | note) is one kind of day. The first is the workout that `week` counts; the others are the lighter days, such as a walk. Text after a table is shown under it. Every day the phone ticks one of them, and the week strip shows which.
+
+`## Every day` (optional) is a card, and any other `##` section becomes a closed fold at the bottom. No gym name in this file.
 
 ## On the phones
 
-Each phone asks once whose it is. Picks, ticks and the workout log are stored on the phone (`localStorage`, key `fc5`) and weeks older than six weeks are dropped.
+Each phone asks once whose it is. Picks, ticks and the moves are stored on the phone (`localStorage`, key `fc5`) and weeks older than six weeks are dropped.
 
 ### Both phones, one menu
 
-With `SYNC_URL` set in `data/sync.py`, the Guide tab gets a "Both phones" block. One phone starts sharing and shows a household code (five words and a number); the other phone types it in once. From then on the dishes picked, the shopping ticks, the "had it" ticks and the workout dates are the same on both.
+With `SYNC_URL` set in `data/sync.py`, the Guide tab gets a "Both phones" block. One phone starts sharing and shows a household code (five words and a number); the other phone types it in once. From then on the dishes picked, the shopping ticks, the "had it" ticks and the moves are the same on both.
 
 - The store is a Firebase Realtime Database, reached with plain REST and its event stream. No SDK, nothing else loads from outside.
 - Local first: a change shows at once and waits in a queue (`fc5q`) until there is a connection, so the list works in a shop with no signal.
 - The database address is not a secret and may be committed. The household code is the key: it stays on the phones and **never** goes into this repository, an issue or a commit message.
-- Stored there: dish ids, ticks and dates under the two numbers 0 and 1. No names, weights or anything else.
+- Stored there: dish ids, ticks and the kind of day moved, under the two numbers 0 and 1. No names, weights or anything else.
 - The database rules are in the header of `data/sync.py`. They give one household document to whoever knows its code. They do not stop a stranger who knows the address from writing junk under a made-up code, so keep the database on the free plan with no payment method.
 
 Tests need Python; some also need `node` (the week logic) and `playwright` (the phone-width check and the two-phone check, which runs against a stand-in database in `tests/fake_db.js`), and skip themselves where those are missing.
