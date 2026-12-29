@@ -1,5 +1,4 @@
 ---
-ribbon: Proposed routine. It is yours once you have said yes to it.
 week: 2-3
 footnote: Missed a day? Tomorrow is a normal day.
 ---
