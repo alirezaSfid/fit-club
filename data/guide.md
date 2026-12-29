@@ -40,4 +40,4 @@ Pack breakfast and lunch. If it is the canteen instead: protein, vegetables and 
 
 ## Sleep and light
 
-Get up at the same time every day. Walk 20–30 minutes in daylight, in the morning or at lunch. No screens for 30 minutes before bed. From October to March, vitamin D 10 µg a day.
+Get up at the same time every day. Take your walk in daylight when you can. No screens for 30 minutes before bed. From October to March, vitamin D 10 µg a day.
