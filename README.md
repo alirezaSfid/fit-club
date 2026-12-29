@@ -21,10 +21,12 @@ data/dishes.py     the dish library: moments, dishes, week counters, shopping tr
 data/recipes.py    the full method per dish
 data/products.py   packs, aisles, shops, cupboard, Iranian shop
 data/guide.md      the Guide tab            data/training.md   the Gym tab
+data/sync.py       the address of the shared database (empty = each phone on its own)
 fitclub/calc.py    totals per dish and the day band of a free-choice menu
 fitclub/render.py  data → index.html (data, fonts, CSS and JS inline; nothing loads from outside)
 templates/         index.html.j2 · app.css · engine.js (the week logic, no screen code) · app.js (the screens)
-tests/             the library, the week logic (under node) and the page at phone widths
+                   sync.js (keeps both phones the same)
+tests/             the library, the week logic (under node), the page at phone widths, two phones sharing one week
 build.py           → index.html
 ```
 
@@ -54,6 +56,16 @@ Rules for whoever edits the data:
 
 Each phone asks once whose it is. Picks, ticks and the gym log are stored on the phone (`localStorage`, key `fc5`) and weeks older than six weeks are dropped.
 
-Tests need Python; two of them also need `node` (the week logic) and `playwright` (the phone-width check), and skip themselves where those are missing.
+### Both phones, one menu
+
+With `SYNC_URL` set in `data/sync.py`, the Guide tab gets a "Both phones" block. One phone starts sharing and shows a household code (five words and a number); the other phone types it in once. From then on the dishes picked, the shopping ticks, the "had it" ticks and the gym dates are the same on both.
+
+- The store is a Firebase Realtime Database, reached with plain REST and its event stream. No SDK, nothing else loads from outside.
+- Local first: a change shows at once and waits in a queue (`fc5q`) until there is a connection, so the list works in a shop with no signal.
+- The database address is not a secret and may be committed. The household code is the key: it stays on the phones and **never** goes into this repository, an issue or a commit message.
+- Stored there: dish ids, ticks and dates under the two numbers 0 and 1. No names, weights or anything else.
+- The database rules are in the header of `data/sync.py`. They give one household document to whoever knows its code. They do not stop a stranger who knows the address from writing junk under a made-up code, so keep the database on the free plan with no payment method.
+
+Tests need Python; some also need `node` (the week logic) and `playwright` (the phone-width check and the two-phone check, which runs against a stand-in database in `tests/fake_db.js`), and skip themselves where those are missing.
 
 Fonts: Philosopher, Figtree, Vazirmatn and Lalezar, all under the SIL Open Font License, embedded from `templates/fonts/`.

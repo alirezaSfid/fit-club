@@ -260,6 +260,9 @@ summary span{margin-left:auto;font-weight:500;color:var(--muted);font-size:.86re
 .opt .now{flex:none;width:28px;height:28px;border-radius:50%;background:var(--lapis);color:var(--card);display:grid;place-items:center}
 .who{text-align:center;align-items:center;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .who h2{font-size:1.6rem}
+.field{width:100%;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:1rem;padding:0 14px;text-align:center}
+.field:focus{outline:3px solid var(--saffron);outline-offset:1px}
+.code{font-weight:700;text-align:center;background:var(--card);border-radius:12px;padding:12px;box-shadow:var(--shade);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
 
 @media (max-width:359px){ :root{--gut:14px} .next strong{font-size:1.4rem} .plate.big{--s:76px} .tally li{grid-template-columns:6.6em auto 1fr} }
 @media (prefers-reduced-motion: no-preference){

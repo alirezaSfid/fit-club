@@ -6,6 +6,7 @@ from jinja2 import Environment, FileSystemLoader
 from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, SOCIAL_DAY, LEFTOVER_LUNCHES, FOOD_TAGS, STATUS
 from data.recipes import recipe_for
 from data.products import P, PANTRY, HINTS, PERSIAN, SPICES, AISLES, SHOPS, SHOP_LABELS
+from data.sync import SYNC_URL
 from fitclub.calc import tags, tag_grams, band_ok, report, PEOPLE
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -108,7 +109,7 @@ def app_data():
         foods=foods, shops=[dict(id=s, label=SHOP_LABELS.get(s, s)) for s in SHOPS], aisles=AISLES,
         pantry=[dict(name=f, pack=lab) for f, (_g, lab) in PANTRY.items() if f in used and f != "Berberis (zereshk)"],
         persian=[dict(name=a, use=b, buy=c) for a, b, c in PERSIAN], spices=SPICES,
-        gym=gym(), guide=[dict(title=t, html=md(b)) for t, b in sections("data/guide.md")])
+        gym=gym(), guide=[dict(title=t, html=md(b)) for t, b in sections("data/guide.md")], sync=dict(url=SYNC_URL))
 
 
 def build():
@@ -119,6 +120,6 @@ def build():
     html = env.get_template("index.html.j2").render(
         css=fonts_css() + "\n" + (ROOT / "templates/app.css").read_text(),
         data=json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"),
-        engine=(ROOT / "templates/engine.js").read_text(), js=(ROOT / "templates/app.js").read_text(), version=VERSION)
+        engine=(ROOT / "templates/engine.js").read_text(), sync=(ROOT / "templates/sync.js").read_text(), js=(ROOT / "templates/app.js").read_text(), version=VERSION)
     (ROOT / "index.html").write_text(html)
     return html

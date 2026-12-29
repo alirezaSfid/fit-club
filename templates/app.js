@@ -3,7 +3,8 @@
      who    0 = Alireza, 1 = Ana (whose phone this is)
      view   portions shown on a dish: "both", 0 or 1
      weeks  { "<Saturday date>": { plan: [7 × {moment: dishId}], done: {who: {"day:moment": "y" | "x"}}, shop: {tripId: {food: true}} } }
-     gym    { next: "A", log: ["YYYY-MM-DD", …] } */
+     gym    { who: { next: "A", log: ["YYYY-MM-DD", …] } }
+     home   the household code, once the two phones share (see sync.js). weeks and gym are the shared part. */
 'use strict';
 const E = makeEngine(DATA);
 const $ = (s, el) => (el || document).querySelector(s);
@@ -20,15 +21,13 @@ if (S.who !== 0 && S.who !== 1) S.who = null;
 if (S.view !== 0 && S.view !== 1) S.view = 'both';
 S.weeks = S.weeks || {};
 S.gym = S.gym || {};
-S.gym.next = S.gym.next || DATA.gym.days[0].id;
-S.gym.log = S.gym.log || [];
+function gym() { const g = S.gym[me()] || (S.gym[me()] = {}); g.next = g.next || DATA.gym.days[0].id; g.log = g.log || []; return g; }
 function save() {
   const keep = E.addDays(todayStr(), -42);
   Object.keys(S.weeks).forEach(k => { if (k < keep) delete S.weeks[k]; });
-  S.gym.log = S.gym.log.filter(d => d >= keep);
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode: the app still works, it just forgets */ }
 }
-const checked = {};
+let checked = {};
 function week(wk) {
   const w = S.weeks[wk] || (S.weeks[wk] = {});
   if (!checked[wk]) { w.plan = E.repair(w.plan, wk); checked[wk] = true; }
@@ -57,9 +56,14 @@ let sheet = null;                     // {kind: "dish" | "pick" | "who", date, m
 function me() { return S.who === null ? 0 : S.who; }
 function doneOf(date, m, who) { const w = week(E.weekOf(date)); return ((w.done[who === undefined ? me() : who] || {})[E.dayIndex(date) + ':' + m]) || ''; }
 function setDone(date, m, v) {
-  const w = week(E.weekOf(date)), k = E.dayIndex(date) + ':' + m, mine = w.done[me()] || (w.done[me()] = {});
+  const wk = E.weekOf(date), w = week(wk), k = E.dayIndex(date) + ':' + m, mine = w.done[me()] || (w.done[me()] = {});
   if (v && mine[k] !== v) mine[k] = v; else delete mine[k];
-  save();
+  save(); share(['weeks', wk, 'done', me()], k, mine[k] || null);
+}
+function setPlan(wk, next) {          // remember a changed week, and tell the other phone which moments changed
+  const w = week(wk), prev = w.plan;
+  w.plan = next; save();
+  for (let d = 0; d < 7; d++) for (const m of E.MOMS) if ((prev[d] || {})[m] !== (next[d] || {})[m]) share(['weeks', wk, 'plan', d], m, next[d][m] || null);
 }
 function dishOn(date, m) { return E.dishAt(week(E.weekOf(date)).plan, E.dayIndex(date), m); }
 function nextMoment() {               // the first moment of today that is neither ticked nor long past
@@ -198,18 +202,18 @@ function viewShop() {
 
 /* ---------- Gym ---------- */
 function viewGym() {
-  const G = DATA.gym, t = todayStr(), wk = E.weekOf(t), doneToday = S.gym.log.indexOf(t) >= 0;
-  const shown = gymPeek || S.gym.next, ses = G.days.find(d => d.id === shown) || G.days[0];
-  const n = S.gym.log.filter(d => d >= wk).length;
+  const G = DATA.gym, my = gym(), t = todayStr(), wk = E.weekOf(t), doneToday = my.log.indexOf(t) >= 0;
+  const shown = gymPeek || my.next, ses = G.days.find(d => d.id === shown) || G.days[0];
+  const n = my.log.filter(d => d >= wk).length;
   let h = '<header class="top"><div><p class="eyebrow">Three evenings a week · A → B → C</p><h1>' + (doneToday && !gymPeek ? 'Done for today' : 'Day ' + esc(ses.id)) + '</h1></div></header>';
-  h += '<div class="seg" role="group" aria-label="Session">' + G.days.map(d => '<button data-act="peek" data-id="' + d.id + '" class="' + (d.id === shown ? 'on' : '') + '">Day ' + d.id + (d.id === S.gym.next ? ' · next' : '') + '</button>').join('') + '</div>';
+  h += '<div class="seg" role="group" aria-label="Session">' + G.days.map(d => '<button data-act="peek" data-id="' + d.id + '" class="' + (d.id === shown ? 'on' : '') + '">Day ' + d.id + (d.id === my.next ? ' · next' : '') + '</button>').join('') + '</div>';
   h += '<section class="session"><p class="lede">' + esc(ses.title) + '</p><ol>' + ses.rows.map(r => {
     const pair = / — superset —/.test(r[0]), name = r[0].replace(' — superset —', ''), sets = r[1] === '—' ? '' : r[1];
     const rest = pair ? '<span class="pair">Superset with the next one</span> · rest ' + esc(r[2]) + ' after it' : r[2] === 'after pair' ? 'rest after the pair' : r[2] && r[2] !== '—' ? 'rest ' + esc(r[2]) : '';
     return '<li><span class="ex">' + esc(name) + '</span><span class="sets">' + esc(sets) + '</span>' + (rest ? '<small>' + rest + '</small>' : '') + '</li>';
   }).join('') + '</ol>' +
     (ses.finisher ? '<p class="finisher"><b>Then cardio.</b> ' + esc(ses.finisher.charAt(0).toUpperCase() + ses.finisher.slice(1)) + '</p>' : '') + '</section>';
-  if (shown === S.gym.next) h += doneToday ? '<button class="btn line wide" data-act="gymundo">Trained today · undo</button>'
+  if (shown === my.next) h += doneToday ? '<button class="btn line wide" data-act="gymundo">Trained today · undo</button>'
     : '<button class="btn solid wide" data-act="gymdone">' + CHECK + 'Done. Next time is Day ' + esc(nextGym(ses.id)) + '</button>';
   h += '<p class="quiet">This week: ' + n + ' of 3 sessions.</p>';
   h += '<section class="prose card"><h2>Every day</h2>' + G.daily + '</section>';
@@ -226,6 +230,14 @@ function viewGuide() {
   h += '<section class="folds">' + DATA.guide.slice(1).map(s => '<details><summary>' + esc(s.title) + '</summary><div class="prose">' + s.html + '</div></details>').join('') + '</section>';
   h += '<section class="set"><h2>This phone</h2><div class="seg">' + DATA.people.map((p, i) => '<button data-act="iam" data-i="' + i + '" class="' + (me() === i ? 'on' : '') + '">' + esc(p) + '</button>').join('') + '</div>' +
     '<p class="quiet">Ticks are yours. Menu v' + esc(DATA.version) + ', built ' + esc(DATA.built) + '.</p></section>';
+  if (DATA.sync.url) {
+    h += '<section class="set"><h2>Both phones</h2>';
+    if (!S.home) h += '<p class="lede">Share the menu, the shopping ticks and the week between your two phones.</p>' +
+      '<button class="btn solid wide" data-act="share-new">Start on this phone</button><button class="btn line wide" data-act="share-ask">I have the code from the other phone</button>';
+    else h += '<p class="lede" id="syncline">' + esc(syncLine()) + '</p><p class="code">' + esc(S.home) + '</p>' +
+      '<button class="btn line wide" data-act="share-copy">Copy the code for the other phone</button><button class="link" data-act="share-stop">Stop sharing on this phone</button>';
+    h += '</section>';
+  }
   return h;
 }
 
@@ -276,6 +288,12 @@ function sheetPick() {
   });
   return h + '</ul></div>';
 }
+function sheetJoin() {
+  return '<header class="bar"><button class="x" data-act="close" aria-label="Close">Close</button><span>Both phones</span></header><div class="body who">' +
+    '<h2>The code from the other phone</h2><p class="about" id="joinhelp">Five words and a number. On the other phone it is under Guide, Both phones.</p>' +
+    '<input id="joincode" class="field" type="text" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="mint-walnut-river-tulip-amber-381" aria-label="Code">' +
+    '<button class="btn solid wide" data-act="share-join">Join</button></div>';
+}
 function sheetWho() {
   return '<div class="body who"><h2>Whose phone is this?</h2><p class="about">So the ticks are yours and your portions come first. You can change it under Guide.</p>' +
     DATA.people.map((p, i) => '<button class="btn solid wide p' + i + '" data-act="iam" data-i="' + i + '">' + esc(p) + '</button>').join('') + '</div>';
@@ -293,7 +311,8 @@ function drawSheet() {
   if (!sheet) { SHEET.hidden = true; VEIL.hidden = true; SHEET.innerHTML = ''; return; }
   const y = $('.body', SHEET) ? $('.body', SHEET).scrollTop : 0, same = SHEET.dataset.kind === sheet.kind;
   SHEET.dataset.kind = sheet.kind;
-  SHEET.innerHTML = sheet.kind === 'dish' ? sheetDish() : sheet.kind === 'pick' ? sheetPick() : sheetWho();
+  if (sheet.kind === 'join' && same) return;            // do not wipe a code that is being typed
+  SHEET.innerHTML = sheet.kind === 'dish' ? sheetDish() : sheet.kind === 'pick' ? sheetPick() : sheet.kind === 'join' ? sheetJoin() : sheetWho();
   SHEET.hidden = false; VEIL.hidden = false;
   if (same && $('.body', SHEET)) $('.body', SHEET).scrollTop = y;
 }
@@ -320,8 +339,8 @@ document.addEventListener('click', ev => {
   else if (a === 'view') { S.view = b.dataset.v === 'both' ? 'both' : +b.dataset.v; save(); drawSheet(); }
   else if (a === 'pick') {
     const wk = E.weekOf(sheet.date), w = week(wk), day = E.dayIndex(sheet.date);
-    w.plan = b.dataset.swap !== undefined ? (E.swap(w.plan, day, +b.dataset.swap, sheet.m) || w.plan) : E.place(w.plan, day, sheet.m, b.dataset.id, wk);
-    save(); draw(true); open('dish', sheet.date, sheet.m);
+    setPlan(wk, b.dataset.swap !== undefined ? (E.swap(w.plan, day, +b.dataset.swap, sheet.m) || w.plan) : E.place(w.plan, day, sheet.m, b.dataset.id, wk));
+    draw(true); open('dish', sheet.date, sheet.m);
   }
   else if (a === 'who') { open('who'); }
   else if (a === 'iam') { S.who = +b.dataset.i; save(); close(); draw(true); }
@@ -331,18 +350,77 @@ document.addEventListener('click', ev => {
     const x = upcomingTrips()[shopSel], w = week(x.wk), ticks = w.shop[x.trip.id] || (w.shop[x.trip.id] = {});
     if (ticks[b.dataset.f]) delete ticks[b.dataset.f]; else ticks[b.dataset.f] = true;
     b.classList.toggle('got', !!ticks[b.dataset.f]); b.setAttribute('aria-pressed', !!ticks[b.dataset.f]); save();
+    share(['weeks', x.wk, 'shop', x.trip.id], syncKeys.encodeKey(b.dataset.f), ticks[b.dataset.f] || null);
   }
-  else if (a === 'peek') { gymPeek = b.dataset.id === S.gym.next ? null : b.dataset.id; draw(true); }
-  else if (a === 'gymdone') { S.gym.log.push(todayStr()); S.gym.next = nextGym(S.gym.next); save(); draw(true); }
-  else if (a === 'gymundo') { S.gym.log = S.gym.log.filter(d => d !== todayStr()); const ids = DATA.gym.days.map(d => d.id); S.gym.next = ids[(ids.indexOf(S.gym.next) + ids.length - 1) % ids.length]; save(); draw(true); }
+  else if (a === 'peek') { gymPeek = b.dataset.id === gym().next ? null : b.dataset.id; draw(true); }
+  else if (a === 'gymdone' || a === 'gymundo') {
+    const my = gym(), ids = DATA.gym.days.map(d => d.id), keep = E.addDays(todayStr(), -42);
+    my.log = my.log.filter(d => d !== todayStr() && d >= keep);
+    if (a === 'gymdone') { my.log.push(todayStr()); my.next = nextGym(my.next); } else my.next = ids[(ids.indexOf(my.next) + ids.length - 1) % ids.length];
+    save(); share(['gym'], me(), my); draw(true);
+  }
+  else if (a === 'share-new') { S.home = syncKeys.newCode(() => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296); save(); startSync(); draw(true); }
+  else if (a === 'share-ask') { open('join'); }
+  else if (a === 'share-join') {
+    const code = syncKeys.tidyCode($('#joincode').value);
+    if (code.length < 24) { $('#joinhelp').textContent = 'That code is too short. It is five words and a number, like the one on the other phone.'; return; }
+    S.home = code; save(); close(); startSync(); draw(true);
+  }
+  else if (a === 'share-copy') {
+    const done = () => { b.textContent = 'Copied. Paste it on the other phone.'; };
+    try { navigator.clipboard.writeText(S.home).then(done, () => {}); } catch (e) { /* the code is on screen to type over */ }
+  }
+  else if (a === 'share-stop') { if (SYNC) SYNC.stop(); SYNC = null; delete S.home; delete S.joined; try { localStorage.removeItem('fc5q'); } catch (e) { /* nothing queued */ } save(); draw(true); }
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && sheet && sheet.kind !== 'who') close(); });
 document.addEventListener('touchstart', () => {}, { passive: true });      // lets iOS show the pressed state
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheet) { if (sel < todayStr() && tab === 'today') sel = todayStr(); draw(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (SYNC) SYNC.wake(); if (!sheet) { if (sel < todayStr() && tab === 'today') sel = todayStr(); draw(true); } });
+window.addEventListener('online', () => { if (SYNC) SYNC.wake(); });
+
+/* ---------- both phones ---------- */
+let SYNC = null, SYNCSTATE = { live: false, waiting: 0, denied: false, known: false };
+function share(path, key, value) { if (SYNC) SYNC.push(path, key, value); }
+function asMap(x) { if (!x) return {}; if (!Array.isArray(x)) return x; const o = {}; x.forEach((v, i) => { if (v !== null && v !== undefined) o[i] = v; }); return o; }
+function syncLine() {
+  const s = SYNCSTATE, n = s.waiting;
+  if (s.denied) return 'The shared menu refuses this code. Check it against the other phone.';
+  if (!s.live) return n ? 'No connection. ' + n + (n === 1 ? ' change' : ' changes') + ' will be sent when there is one.' : (s.known ? 'No connection right now. The app works as usual.' : 'Connecting.');
+  return n ? 'Sending ' + n + (n === 1 ? ' change.' : ' changes.') : 'Both phones are up to date.';
+}
+function adopt(d) {                    // the shared document arrived or changed: it replaces the shared part of the memory
+  const remote = d.weeks || {}, next = {};
+  Object.keys(S.weeks).concat(Object.keys(remote)).forEach(wk => {
+    if (next[wk]) return;
+    const r = remote[wk] || {}, old = S.weeks[wk] || {}, rp = asMap(r.plan), shop = {}, done = {};
+    Object.keys(asMap(r.shop)).forEach(t => { shop[t] = {}; Object.keys(r.shop[t] || {}).forEach(k => { shop[t][syncKeys.decodeKey(k)] = true; }); });
+    Object.keys(asMap(r.done)).forEach(p => { done[p] = Object.assign({}, asMap(r.done)[p]); });
+    next[wk] = { plan: r.plan ? Array.from({ length: 7 }, (_, i) => Object.assign({}, rp[i] || {})) : old.plan, done: done, shop: shop };
+  });
+  S.weeks = next; S.gym = {};
+  Object.keys(asMap(d.gym)).forEach(p => { const g = asMap(d.gym)[p] || {}; S.gym[p] = { next: g.next, log: Object.keys(asMap(g.log)).map(k => asMap(g.log)[k]) }; });
+  checked = {}; save();
+  const wk = E.weekOf(todayStr()), rp = asMap((remote[wk] || {}).plan);     // freeze this week, so a later menu update cannot reshuffle it
+  if (![0, 1, 2, 3, 4, 5, 6].every(i => E.MOMS.every(m => E.DISH[(rp[i] || {})[m]]))) SYNC.push(['weeks', wk], 'plan', week(wk).plan);
+  draw(true); if (sheet) drawSheet();
+}
+function startSync() {
+  if (!DATA.sync.url || !S.home || SYNC) return;
+  SYNC = makeSync({ url: DATA.sync.url, home: S.home, store: localStorage, fetch: (u, o) => fetch(u, o), EventSource: window.EventSource, adopt: adopt,
+    status: st => { SYNCSTATE = st; const el = document.getElementById('syncline'); if (el) el.textContent = syncLine(); } });
+  if (S.joined !== S.home) {           // first time on this phone: hand over what only this phone knows
+    Object.keys(S.weeks).forEach(wk => { const mine = (S.weeks[wk].done || {})[me()] || {}; Object.keys(mine).forEach(k => SYNC.push(['weeks', wk, 'done', me()], k, mine[k])); });
+    if (S.gym[me()]) SYNC.push(['gym'], me(), S.gym[me()]);
+    S.joined = S.home; save();
+  }
+  SYNC.listen();
+}
 
 /* ---------- start ---------- */
 const hashWho = DATA.people.findIndex(p => '#' + p.toLowerCase() === location.hash.toLowerCase());
 if (S.who === null && hashWho >= 0) S.who = hashWho;
+const join = /^#join=(.+)$/.exec(location.hash);
+if (join && syncKeys.tidyCode(join[1]).length >= 24) { S.home = syncKeys.tidyCode(join[1]); delete S.joined; history.replaceState(null, '', location.pathname); }
 draw();
 if (S.who === null) open('who');
 save();
+startSync();
