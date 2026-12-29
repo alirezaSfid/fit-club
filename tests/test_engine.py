@@ -23,11 +23,11 @@ for (let i = 0; i < 26; i++) {
   for (const t of DATA.trips) for (const g of E.shopping(plan, t.id)) for (const it of g.items) listed[it.food] = (listed[it.food] || 0) + it.g;
   const wrongTrip = [], shopTrip = {}; DATA.shops.forEach(sh => { if (sh.trip) shopTrip[sh.id] = sh.trip; });
   for (const t of DATA.trips) for (const g of E.shopping(plan, t.id)) for (const it of g.items) { const want = shopTrip[DATA.foods[it.food].shop]; if (want && want !== t.id) wrongTrip.push(it.food); }
-  const dinners = plan.map(p => E.DISH[p.dinner]);
-  const stopsUsed = [...new Set(plan.flatMap(p => E.MOMS.flatMap(m => E.DISH[p[m]].rows.map(r => DATA.foods[r[0]].shop).filter(sh => shopTrip[sh]))))];
+  const dinners = plan.map(p => E.DISH[p.dinner]).filter(Boolean), live = d => !E.off(wk, d);
+  const stopsUsed = [...new Set(plan.flatMap(p => E.MOMS.flatMap(m => (E.DISH[p[m]] || { rows: [] }).rows.map(r => DATA.foods[r[0]].shop).filter(sh => shopTrip[sh]))))];
   const planned = DATA.counters.map(c => dinners.filter(x => x.tags.includes(c.tag)).length);
-  const unsuited = plan.map((p, d) => E.MOMS.filter(m => { const x = E.DISH[p[m]]; return m !== 'lunch' && ((x.suits === 'weekend' && d > 1) || (x.suits === 'workday' && d < 2)); }).map(m => d + ':' + p[m])).flat();
-  out.weeks.push({ wk, byHand: !!(DATA.planned || {})[wk], asWritten: !(DATA.planned || {})[wk] || JSON.stringify(plan) === JSON.stringify(DATA.planned[wk]), same: JSON.stringify(plan) === JSON.stringify(again), holes: plan.reduce((n, p) => n + E.MOMS.filter(m => !p[m]).length, 0),
+  const unsuited = plan.map((p, d) => E.MOMS.filter(m => { const x = E.DISH[p[m]] || {}; return m !== 'lunch' && ((x.suits === 'weekend' && d > 1) || (x.suits === 'workday' && d < 2)); }).map(m => d + ':' + p[m])).flat();
+  out.weeks.push({ wk, byHand: !!(DATA.planned || {})[wk], asWritten: !(DATA.planned || {})[wk] || JSON.stringify(plan) === JSON.stringify(DATA.planned[wk].map(p => p || {})), same: JSON.stringify(plan) === JSON.stringify(again), holes: plan.reduce((n, p, d) => n + (live(d) ? E.MOMS.filter(m => !p[m]).length : 0), 0), early: plan.reduce((n, p, d) => n + (live(d) ? 0 : Object.keys(p).length), 0), short: [0, 1, 2, 3, 4, 5, 6].some(d => !live(d)),
     week: DATA.counters.map(c => E.countWeek(plan, c.tag)), grams: DATA.counters.map(c => c.maxGrams ? [E.gramsWeek(plan, c.tag, 0), E.gramsWeek(plan, c.tag, 1)] : null),
     perDay, blocked, need, listed, wrongTrip, planned, unsuited, stopsUsed, stop: E.stopOf(wk), sundayPots: plan.map((p, d) => E.MOMS.filter(m => (E.DISH[p[m]] || {}).cook === 'sunday').length ? d : -1).filter(d => d >= 0) });
   wk = E.addDays(wk, 7);
@@ -45,7 +45,14 @@ const back = E.swap(moved, 4, DATA.socialDay, 'dinner', own);
 out.followSwap = withIt.map(f => !!back && back[DATA.socialDay][f.m] === f.id && back[4][f.m] !== f.id && !!E.DISH[back[4][f.m]]);
 const sw = E.swap(p, 2, 5, 'dinner');
 out.swap = sw ? { a: sw[2].dinner === p[5].dinner, b: sw[5].dinner === p[2].dinner } : null;
-out.repair = E.repair([{ dinner: 'no-such-dish' }], '2027-01-02').every(d => E.MOMS.every(m => E.DISH[d[m]]));
+out.repair = E.repair([{ dinner: 'no-such-dish' }], own).every(d => E.MOMS.every(m => E.DISH[d[m]]));
+// before the menu starts: no dishes, whatever a phone remembered
+if (E.START) {
+  const first = E.weekOf(E.START), before = E.addDays(first, -7), full = E.propose(own);
+  out.start = { day: E.dayIndex(E.START), weekBefore: E.propose(before).every(p => !Object.keys(p).length),
+    kept: E.repair(full, first).every((p, d) => E.off(first, d) ? !Object.keys(p).length : E.MOMS.every(m => p[m] === full[d][m])),
+    emptyLists: DATA.trips.every(t => !E.shopping(E.propose(before), t.id).length) };
+}
 out.dates = [E.weekOf('2026-12-29'), E.dayIndex('2026-12-26'), E.dayIndex('2027-01-01'), E.addDays('2026-12-31', 1)];
 console.log(JSON.stringify(out));
 """
@@ -155,3 +162,13 @@ def test_a_proposed_week_makes_one_extra_stop_and_uses_it(run):
 
 def test_a_week_planned_by_hand_is_proposed_as_written(run):
     assert all(w["asWritten"] for w in run[1]["weeks"])
+
+
+def test_nothing_is_on_the_menu_before_it_starts(run):
+    data, out = run
+    assert all(w["early"] == 0 for w in out["weeks"])
+    if data["start"]:
+        assert out["start"]["weekBefore"] and out["start"]["emptyLists"]
+        assert out["start"]["kept"]                       # a remembered week loses its early days and keeps the rest
+        short = [w for w in out["weeks"] if w["short"]]
+        assert all(w["byHand"] for w in short), "a week the menu starts in the middle of is planned by hand"

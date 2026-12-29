@@ -6,14 +6,15 @@ const path = require('path');
 const url = 'file://' + path.resolve(__dirname, '..', 'index.html');
 const shots = process.argv[2];
 const WIDTHS = [360, 390, 430];
+const RUNNING = '2027-01-05T16:05:00', BEFORE = '2026-12-29T16:05:00';      // a day of the menu, and a day before it starts
 
 (async () => {
   const browser = await chromium.launch();
   const problems = [];
   for (const w of WIDTHS) {
     const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, hasTouch: true, isMobile: true });
-    const page = await ctx.newPage();
-    await page.clock.install({ time: new Date('2026-12-29T16:05:00') });
+    let page = await ctx.newPage();
+    await page.clock.install({ time: new Date(RUNNING) });
     page.on('pageerror', e => problems.push(`${w}px script error: ${e.message}`));
     const check = async name => {
       await page.waitForTimeout(260);
@@ -48,6 +49,27 @@ const WIDTHS = [360, 390, 430];
     await page.click('.tabs [data-tab=move]'); await page.click('.did'); await check('moved');
     await page.click('.tabs [data-tab=shop]'); await page.click('.it'); await page.click('.seg button:last-child'); await check('pantry');
     await ctx.close();
+
+    // before the start: nothing to follow or tick, a look at the first week, and the first shopping list
+    const ctx2 = await browser.newContext({ viewport: { width: w, height: 800 }, hasTouch: true, isMobile: true });
+    const early = await ctx2.newPage();
+    await early.clock.install({ time: new Date(BEFORE) });
+    early.on('pageerror', e => problems.push(`${w}px script error before the start: ${e.message}`));
+    const check2 = async name => { const keep = page; page = early; await check(name); page = keep; };
+    await early.goto(url);
+    await early.click('[data-act=iam][data-i="0"]');
+    await check2('before');
+    if (await early.locator('.soon').count()) {
+      if (await early.locator('.moments, .tick, .tally').count()) problems.push(`${w}px before the start: there is something to follow or tick`);
+      await early.click('.soon [data-act=goshop]'); await check2('first-shop');
+      if (!(await early.locator('.it[data-f]').count())) problems.push(`${w}px before the start: the first shopping list is empty`);
+      await early.click('.tabs [data-tab=move]'); await check2('move-before');
+      await early.click('.tabs [data-tab=today]'); await early.click('.soon [data-act=day]'); await check2('first-day');
+      if ((await early.locator('.moments .mo, .moments .next').count()) < 5) problems.push(`${w}px before the start: the first day of the menu shows no dishes`);
+      if (await early.locator('.tick').count()) problems.push(`${w}px before the start: a coming day can be ticked`);
+      await early.click('.mo-main[data-m=dinner]'); await check2('first-dish');
+    }
+    await ctx2.close();
   }
   await browser.close();
   if (problems.length) { console.log([...new Set(problems)].join('\n')); process.exit(1); }

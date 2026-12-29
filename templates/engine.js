@@ -21,6 +21,10 @@ function makeEngine(DATA) {
   function dayIndex(s) { return (parse(s).getDay() + 1) % 7; }
   function weekOf(s) { return addDays(s, -dayIndex(s)); }
 
+  /* A day before the menu starts has no dishes: nothing to follow, count or shop for. */
+  const START = DATA.start || '';
+  function off(weekKey, d) { return !!START && addDays(weekKey, d) < START; }
+
   /* ---------- a small seeded random generator: both phones propose the same week ---------- */
   function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function rng(seed) {
@@ -225,8 +229,13 @@ function makeEngine(DATA) {
   }
 
   function propose(weekKey) {
+    const live = d => !off(weekKey, d);
+    if (![0, 1, 2, 3, 4, 5, 6].some(live)) return Array.from({ length: 7 }, () => ({}));
     const byHand = (DATA.planned || {})[weekKey];           // a week that was planned by hand is proposed as written
-    if (byHand && byHand.length === 7 && byHand.every(p => MOMS.every(m => DISH[p[m]] && DISH[p[m]].m === m))) return byHand.map(p => Object.assign({}, p));
+    if (byHand && byHand.length === 7 && byHand.every((p, d) => !live(d) || (p && MOMS.every(m => DISH[p[m]] && DISH[p[m]].m === m)))) return byHand.map((p, d) => live(d) ? Object.assign({}, p) : {});
+    return whole(weekKey).map((p, d) => live(d) ? p : {});
+  }
+  function whole(weekKey) {
     const base = hash(weekKey + '|' + DATA.dishes.length);
     let best = null, bestScore = 1e9;
     for (let i = 0; i < 40 && bestScore > 0; i++) {
@@ -241,11 +250,14 @@ function makeEngine(DATA) {
   function repair(plan, weekKey) {
     let fresh = null;
     const out = Array.from({ length: 7 }, (_, d) => Object.assign({}, (plan || [])[d] || {}));
-    for (let d = 0; d < 7; d++) for (const m of MOMS) {
-      const x = DISH[out[d][m]];
-      if (x && x.m === m) continue;
-      fresh = fresh || propose(weekKey);
-      out[d][m] = fresh[d][m];
+    for (let d = 0; d < 7; d++) {
+      if (off(weekKey, d)) { out[d] = {}; continue; }
+      for (const m of MOMS) {
+        const x = DISH[out[d][m]];
+        if (x && x.m === m) continue;
+        fresh = fresh || propose(weekKey);
+        out[d][m] = fresh[d][m];
+      }
     }
     return settle(out, weekKey);
   }
@@ -313,7 +325,7 @@ function makeEngine(DATA) {
     return out;
   }
 
-  return { DISH, MOMS, IN, ymd, parse, addDays, dayIndex, weekOf, has, dishAt, blocked, place, swap, plannedOn, propose, repair,
+  return { DISH, MOMS, IN, START, off, ymd, parse, addDays, dayIndex, weekOf, has, dishAt, blocked, place, swap, plannedOn, propose, repair,
            counters, countWeek, countDay, gramsWeek, shopping, tripMeals, tripOf, stopOf, amount, buy };
 }
 

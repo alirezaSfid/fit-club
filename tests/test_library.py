@@ -1,6 +1,6 @@
 """The dish library: the data is whole, and a final library keeps every free combination inside the day band."""
 import pytest
-from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, FOOD_TAGS, STATUS, SOCIAL_DAY, PLANNED
+from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, FOOD_TAGS, STATUS, SOCIAL_DAY, PLANNED, START
 from data.foods import F
 from data.products import P, PANTRY, SHOPS, AISLES, SHOP_TRIP, STOP_ROTA, STOP_START
 from data.recipes import RECIPES, SAME_AS
@@ -108,8 +108,21 @@ def test_a_week_planned_by_hand_is_whole():
     for wk, days in PLANNED.items():
         assert datetime.date.fromisoformat(wk).weekday() == 5, wk          # a Saturday
         assert len(days) == 7, wk
-        for day in days:
-            assert [moment_of.get(i) for i in day] == list(MOMENT_IDS), (wk, day)
+        for i, day in enumerate(days):
+            date = (datetime.date.fromisoformat(wk) + datetime.timedelta(days=i)).isoformat()
+            if START and date < START:
+                assert day is None, (wk, date, "before the start")
+            else:
+                assert day is not None and [moment_of.get(x) for x in day] == list(MOMENT_IDS), (wk, day)
+
+
+def test_the_start_week_is_planned_by_hand():
+    import datetime
+    if not START:
+        return
+    first = datetime.date.fromisoformat(START)
+    saturday = first - datetime.timedelta(days=(first.weekday() + 2) % 7)
+    assert first == saturday or saturday.isoformat() in PLANNED, "a menu that starts mid-week needs its first days in PLANNED"
 
 
 def test_recipes_point_at_real_dishes():

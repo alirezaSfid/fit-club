@@ -3,7 +3,7 @@ import base64, datetime, json, pathlib, re
 import markdown
 from jinja2 import Environment, FileSystemLoader
 
-from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, SOCIAL_DAY, LEFTOVER_LUNCHES, FOOD_TAGS, STATUS, PLANNED
+from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, SOCIAL_DAY, LEFTOVER_LUNCHES, FOOD_TAGS, STATUS, PLANNED, START
 from data.recipes import recipe_for
 from data.products import P, PANTRY, HINTS, PERSIAN, SPICES, AISLES, SHOPS, SHOP_LABELS, SHOP_TRIP, STOP_ROTA, STOP_START
 from data.sync import SYNC_URL
@@ -121,7 +121,7 @@ def app_data():
         moments=[dict(id=i, label=l, time=t, weekend=w) for i, l, t, w in MOMENTS], days=DAYS,
         dishes=dishes, counters=counters, trips=trips, socialDay=DAYS.index(SOCIAL_DAY), leftoverLunches=LEFTOVER_LUNCHES,
         foods=foods, shops=[dict(id=s, label=SHOP_LABELS.get(s, s), trip=SHOP_TRIP.get(s)) for s in SHOPS], stops=dict(rota=list(STOP_ROTA), start=STOP_START),
-        planned={wk: [dict(zip([m[0] for m in MOMENTS], day)) for day in days] for wk, days in PLANNED.items()}, aisles=AISLES,
+        start=START or "", planned={wk: [dict(zip([m[0] for m in MOMENTS], day)) if day else None for day in days] for wk, days in PLANNED.items()}, aisles=AISLES,
         pantry=[dict(name=f, pack=lab) for f, (_g, lab) in PANTRY.items() if f in used and f != "Berberis (zereshk)"],
         persian=[dict(name=a, use=b, buy=c) for a, b, c in PERSIAN], spices=SPICES,
         move=training(), guide=[dict(title=t, html=md(b)) for t, b in sections("data/guide.md")], sync=dict(url=SYNC_URL))

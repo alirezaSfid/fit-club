@@ -47,6 +47,14 @@ function shortDate(s) { const d = E.parse(s); return d.getDate() + ' ' + MONTHS[
 function timeOf(m, day) { return day < 2 ? MOM[m].weekend : MOM[m].time; }
 function minutes(t) { const p = t.split(':'); return +p[0] * 60 + +p[1]; }
 
+/* ---------- before the menu starts ---------- */
+function isOff(date) { return E.off(E.weekOf(date), E.dayIndex(date)); }      // a day before the start: nothing to follow or tick
+function tripLive(wk, trip) { return !E.off(wk, trip.last[0]); }             // the trip shops for at least one day of the menu
+function covers(x) {                  // "Saturday to Tuesday lunch", or from the first day of the menu in the week it starts
+  const first = DATA.days[x.trip.first[0]];
+  return E.off(x.wk, x.trip.first[0]) && x.trip.covers.indexOf(first) === 0 ? DATA.days[E.dayIndex(E.START)] + x.trip.covers.slice(first.length) : x.trip.covers;
+}
+
 /* ---------- where we are ---------- */
 let tab = 'today';
 let sel = todayStr();                 // the day shown on Today
@@ -78,7 +86,7 @@ function plate(dish, cls) { return '<span class="plate ' + (cls || '') + '" aria
 function foodName(f) { return f.replace(/ \((dry|tin, drained|diepvries)\)/, (_, x) => x === 'diepvries' ? ' (diepvries)' : ''); }
 function stateNote(f) { const m = /\((dry|tin, drained)\)/.exec(f); return m ? (m[1] === 'dry' ? 'dry' : 'drained') : ''; }
 function mine(dish, who, max) {       // "30 g dadels · 12 g walnoten"
-  const parts = dish.rows.filter(r => r[1 + who] > 0).map(r => E.amount(r[0], r[1 + who]) + ' ' + foodName(r[0]).toLowerCase());
+  const parts = dish.rows.filter(r => r[1 + who] > 0).map(r => E.amount(r[0], r[1 + who]) + ((DATA.foods[r[0]] || {}).unit ? '' : ' ' + foodName(r[0]).toLowerCase()));      // "2 eggs" says it all
   if (parts.length <= max) return parts.join(' · ');
   return parts.slice(0, max - 1).join(' · ') + ' · and ' + (parts.length - max + 1) + ' more';
 }
@@ -95,8 +103,8 @@ function greeting() { const h = now().getHours(); return h < 5 ? 'Good night' : 
 /* ---------- Today ---------- */
 function headsUp(date) {
   const out = [], day = E.dayIndex(date), wk = E.weekOf(date), plan = week(wk).plan;
-  DATA.trips.forEach((t, i) => { if (t.day === day) out.push({ text: t.label + ' today. The list is ready.', act: 'goshop', i: i }); });
-  if (day === 1) {
+  DATA.trips.forEach((t, i) => { if (t.day === day && tripLive(wk, t)) out.push({ text: t.label + ' today. The list is ready.', act: 'goshop', i: i }); });
+  if (day === 1 && !isOff(date)) {
     const pots = [];
     for (let d = 1; d < 7; d++) for (const m of E.MOMS) { const x = E.dishAt(plan, d, m); if (x && x.cook === 'sunday') pots.push(x.name + (d === 1 ? '' : ' (for ' + DATA.days[d] + ')')); }
     if (pots.length) out.push({ text: 'Sunday cook-up: ' + pots.join(', ') + '.' });
@@ -119,7 +127,7 @@ function viewToday() {
   if (wk !== E.weekOf(t)) h += '<button class="wk" data-act="day" data-d="' + t + '" aria-label="Back to today">‹</button>';
   for (let i = 0; i < 7; i++) {
     const d = E.addDays(wk, i);
-    h += '<button class="day' + (d === sel ? ' sel' : '') + (d === t ? ' now' : '') + (d < t ? ' past' : '') + '" data-act="day" data-d="' + d + '"' +
+    h += '<button class="day' + (d === sel ? ' sel' : '') + (d === t ? ' now' : '') + (d < t ? ' past' : '') + (isOff(d) ? ' off' : '') + '" data-act="day" data-d="' + d + '"' +
       (d === sel ? ' aria-current="date"' : '') + '><span>' + DAY3[i] + '</span><b>' + E.parse(d).getDate() + '</b></button>';
   }
   if (wk === E.weekOf(t)) h += '<button class="wk" data-act="day" data-d="' + E.addDays(wk, 7) + '" aria-label="Next week">›</button>';
@@ -129,6 +137,15 @@ function viewToday() {
   if (isToday) headsUp(sel).forEach(n => {
     h += n.act ? '<button class="note" data-act="' + n.act + '" data-i="' + n.i + '">' + esc(n.text) + '<span aria-hidden="true">›</span></button>' : '<p class="note">' + esc(n.text) + '</p>';
   });
+  if (isOff(sel)) {                    // before the start there is nothing to follow: a look ahead, and the first shop
+    const ahead = t < E.START, first = upcomingTrips()[0];
+    h += '<section class="soon"><p class="eyebrow">' + (ahead ? 'Starts ' + esc(longDate(E.START)) : 'Before the start') + '</p>' +
+      '<h2>' + (ahead ? 'Nothing to follow yet' : 'The menu started on ' + esc(longDate(E.START))) + '</h2>' +
+      (ahead ? '<p>Until then, enjoy your days. Have a look at the first week and change what you like.</p>' : '') +
+      '<div class="soon-acts"><button class="btn gold" data-act="day" data-d="' + (ahead ? E.START : t) + '">' + (ahead ? 'See ' + esc(DATA.days[E.dayIndex(E.START)]) : 'Back to today') + '</button>' +
+      (ahead && first ? '<button class="btn glass" data-act="goshop" data-first="1">The first shopping list</button>' : '') + '</div></section>';
+    return h;
+  }
 
   h += '<ol class="moments">';
   for (const m of E.MOMS) {
@@ -170,7 +187,7 @@ function viewToday() {
 /* ---------- Shop ---------- */
 function upcomingTrips() {            // the next two trips from today, in the order they happen
   const t = todayStr(), wk = E.weekOf(t), out = [];
-  [wk, E.addDays(wk, 7)].forEach(k => DATA.trips.forEach(tr => { const date = E.addDays(k, tr.day); if (date >= t) out.push({ wk: k, trip: tr, date: date }); }));
+  [wk, E.addDays(wk, 7)].forEach(k => DATA.trips.forEach(tr => { const date = E.addDays(k, tr.day); if (date >= t && tripLive(k, tr)) out.push({ wk: k, trip: tr, date: date }); }));
   return out.slice(0, 2);
 }
 function listDays(days) { const n = days.map(d => DATA.days[d]); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; }
@@ -189,7 +206,7 @@ function viewShop() {
   const groups = E.shopping(w.plan, x.trip.id), meals = E.tripMeals(w.plan, x.trip.id, ['lunch', 'dinner']);
   const all = groups.reduce((n, g) => n + g.items.length, 0), got = groups.reduce((n, g) => n + g.items.filter(i => ticks[i.food]).length, 0);
   if (DATA.sample) h += '<p class="ribbon">Sample menu. The shops are the ones proposed in your food guide.</p>';
-  h += '<p class="lede">For ' + esc(x.trip.covers) + '. ' + (got ? got + ' of ' + all + ' in the basket.' : all + ' things.') + '</p>';
+  h += '<p class="lede">For ' + esc(covers(x)) + '. ' + (got ? got + ' of ' + all + ' in the basket.' : all + ' things.') + '</p>';
   h += '<details class="meals"' + (got ? '' : ' open') + '><summary>Cooking from this shop <span>' + meals.length + ' meals</span></summary><ul>' +
     meals.map(k => '<li><button data-act="open" data-d="' + E.addDays(x.wk, k.day) + '" data-m="' + k.m + '"><span class="eyebrow">' + DAY3[k.day] + ' · ' + MOM[k.m].label + '</span><b>' + esc(k.dish.name) + '</b></button></li>').join('') + '</ul></details>';
   let lastShop = '';
@@ -212,6 +229,7 @@ function viewMove() {
   const kindOf = id => G.days.findIndex(d => d.id === id), count = G.days.map(() => 0);
   let h = '<header class="top"><div><p class="eyebrow">' + esc(longDate(t)) + '</p><h1>' + (kindOf(my[t]) >= 0 ? 'Done for today' : 'Today’s move') + '</h1></div></header>';
   if (G.ribbon) h += '<p class="ribbon">' + esc(G.ribbon) + '</p>';
+  if (isOff(t)) h += '<p class="ribbon">Starts on ' + esc(longDate(E.START)) + ', with the menu. A walk before then is a bonus.</p>';
   if (G.intro) h += '<div class="lede">' + G.intro + '</div>';
   let strip = '';
   for (let i = 0; i < 7; i++) {
@@ -358,7 +376,7 @@ document.addEventListener('click', ev => {
   else if (a === 'who') { open('who'); }
   else if (a === 'iam') { S.who = +b.dataset.i; save(); close(); draw(true); }
   else if (a === 'trip') { shopSel = +b.dataset.i; draw(); MAIN.scrollTop = 0; }
-  else if (a === 'goshop') { POS[tab] = MAIN.scrollTop; tab = 'shop'; shopSel = Math.max(0, upcomingTrips().findIndex(x => x.date === todayStr())); draw(); }
+  else if (a === 'goshop') { POS[tab] = MAIN.scrollTop; tab = 'shop'; shopSel = b.dataset.first ? 0 : Math.max(0, upcomingTrips().findIndex(x => x.date === todayStr())); draw(); MAIN.scrollTop = 0; }
   else if (a === 'buy') {
     const x = upcomingTrips()[shopSel], w = week(x.wk), ticks = w.shop[x.trip.id] || (w.shop[x.trip.id] = {});
     if (ticks[b.dataset.f]) delete ticks[b.dataset.f]; else ticks[b.dataset.f] = true;
@@ -411,7 +429,7 @@ function adopt(d) {                    // the shared document arrived or changed
   Object.keys(asMap(d.moves)).forEach(p => { S.moves[p] = Object.assign({}, asMap(d.moves)[p]); });
   checked = {}; save();
   const wk = E.weekOf(todayStr()), rp = asMap((remote[wk] || {}).plan);     // freeze this week, so a later menu update cannot reshuffle it
-  if (![0, 1, 2, 3, 4, 5, 6].every(i => E.MOMS.every(m => E.DISH[(rp[i] || {})[m]]))) SYNC.push(['weeks', wk], 'plan', week(wk).plan);
+  if (![0, 1, 2, 3, 4, 5, 6].every(i => E.off(wk, i) || E.MOMS.every(m => E.DISH[(rp[i] || {})[m]]))) SYNC.push(['weeks', wk], 'plan', week(wk).plan);
   draw(true); if (sheet) drawSheet();
 }
 function startSync() {
