@@ -83,6 +83,10 @@ def test_the_week_can_reach_its_minimums():
             assert sum(1 for d in DISHES if c["tag"] in tags(d)) >= c["min_week"], c["tag"]
 
 
+def test_no_legumes_at_lunch():
+    assert not [d["id"] for d in by_moment("lunch") if "legumes" in tags(d)]
+
+
 def test_leftover_lunches_have_their_dinner():
     for d in DISHES:
         if d.get("leftover"):

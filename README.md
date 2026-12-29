@@ -49,6 +49,7 @@ Rules for whoever edits the data:
 - A dish keeps its `id` for ever: the phones remember picks by id.
 - Meat and fish raw, grains dry, tins drained, eggs as whole eggs (n × 55 g). Tins are used whole by the two together.
 - Red meat, fish and legumes are counted from the foods; never type those tags.
+- No legume dish at lunch.
 - Shops are generic labels (butcher, baker, fish shop, AH, Iranian shop). This repository is public: no shop names, addresses or health details.
 - `data/training.md` and `data/guide.md` are the app's own short copies. Update them when the plan changes.
 
