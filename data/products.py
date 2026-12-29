@@ -1,69 +1,98 @@
-# Product data for the shopping list. Pack sizes and drained weights verified on AH product pages where marked.
-# P: food -> (aisle, pack grams or None (by weight), pack label, store sticker, piece weight for counting)
+# Product data for the shopping list.
+# P: food -> (aisle, pack grams or None (by weight), pack label, shop, piece weight for counting)
+# Shops are generic labels on purpose: this repository is public. Which butcher and fish shop they are
+# is in the project's own plan. The list is walked shop by shop, in this order:
+SHOPS = ["Butcher", "Fish shop", "AH", "Iranian shop"]
+SHOP_LABELS = {"AH": "Albert Heijn", "Iranian shop": "Iranian shop · check the freezer first"}
+# A shop that is visited on one trip only: everything from it goes on that trip's list, whatever day it is eaten.
+# What is eaten after that trip's days is marked "freeze" on the list.
+SHOP_TRIP = {"Butcher": "sat", "Fish shop": "sat"}
+# One extra stop a week. The proposal plans for one of those shops, week by week from STOP_START (a Saturday):
+# that week uses the shop for at least one dinner and nothing from the others. Picking by hand is always free.
+STOP_ROTA = ["Butcher", "Butcher", "Fish shop"]
+STOP_START = "2027-01-02"
 P = {
- "Skyr 0%":("Zuivel & eieren",500,"500 g tub","Lidl",None),
- "Magere kwark":("Zuivel & eieren",500,"500 g tub","Lidl",None),
- "Hüttenkäse":("Zuivel & eieren",200,"200 g tub","",None),
- "Halfvolle melk":("Zuivel & eieren",1000,"1 L","",None),
- "Ei":("Zuivel & eieren",None,"","",55),
- "Feta":("Zuivel & eieren",200,"200 g (AH Griekse feta)","AH",None),
- "Parmezaan":("Zuivel & eieren",150,"150 g block","",None),
+ # butcher: the red meat, lean and trimmed
+ "Kogelbiefstuk":("Vlees",None,"","Butcher",None),
+ "Lamsbout mager":("Vlees",None,"","Butcher",None),
+ "Runderpoulet mager":("Vlees",None,"","Butcher",None),
+ "Rundergehakt mager":("Vlees",None,"","Butcher",None),
+ # fish shop
+ "Zalm, zeebaars of dorade":("Vis",None,"","Fish shop",None),
+ "Witvis (kabeljauw, heek, schelvis)":("Vis",None,"","Fish shop",None),
+ # Albert Heijn
+ "Kipfilet":("Vlees & vis",None,"","AH",None),
+ "Kipdijfilet":("Vlees & vis",None,"","AH",None),
+ "Skyr 0%":("Zuivel & eieren",500,"500 g tub (AH Skyr IJslandse stijl)","AH",None),
+ "Hüttenkäse":("Zuivel & eieren",200,"200 g tub","AH",None),
+ "Griekse yoghurt 5%":("Zuivel & eieren",500,"500 g tub (Fage Total 5%)","AH",None),
+ "Halfvolle melk":("Zuivel & eieren",1000,"1 L","AH",None),
+ "Ei":("Zuivel & eieren",None,"","AH",55),
  "Mozzarella light":("Zuivel & eieren",125,"125 g drained ball","AH",None),
- "Roomboter":("Zuivel & eieren",250,"250 g","",None),
- "Kipfilet":("Vlees & vis",None,"","Lidl",None),
- "Kipdijfilet":("Vlees & vis",None,"","",None),
- "Lamsbout mager":("Vlees & vis",None,"","Jumbo",None),
- "Runderpoulet mager":("Vlees & vis",None,"","Jumbo",None),
- "Kogelbiefstuk":("Vlees & vis",None,"","AH",None),
- "Zalmfilet ASC":("Vlees & vis",None,"","AH",None),
- "Tomaat":("Groente & fruit",None,"","",100), "Komkommer":("Groente & fruit",None,"","",400),
- "Sla":("Groente & fruit",None,"","",400), "Ui":("Groente & fruit",None,"","",150),
- "Paprika":("Groente & fruit",None,"","",160), "Champignons":("Groente & fruit",250,"250 g box","",None),
- "Broccoli":("Groente & fruit",None,"","",450), "Spinazie":("Groente & fruit",300,"300 g bag","",None),
- "Verse kruiden":("Groente & fruit",None,"","",None), "Wortel":("Groente & fruit",None,"","",100),
- "Aardappel":("Groente & fruit",None,"","",None), "Appel":("Groente & fruit",None,"","",180),
- "Sinaasappel":("Groente & fruit",None,"","",150), "Granaatappelpitjes":("Groente & fruit",None,"","",250),
- "Sabzi (ghormeh-kruiden)":("Groente & fruit",None,"","",None),
- "Iraans/Turks brood":("Brood",None,"","",None),
- "Bosvruchten (diepvries)":("Diepvries",500,"500 g bag","Lidl",None),
- "Kikkererwten (tin, drained)":("Voorraad — tins",265,"400 g tin (265 g drained)","AH Terra",None),
- "Witte bonen (tin, drained)":("Voorraad — tins",265,"400 g tin (265 g drained)","AH Terra",None),
- "Kidneybonen (tin, drained)":("Voorraad — tins",250,"400 g tin (250 g drained)","AH Terra",None),
- "Linzen (tin, drained)":("Voorraad — tins",265,"400 g tin (265 g drained)","AH Terra",None),
- "Passata":("Voorraad — tins",500,"500 g","",None), "Tomatenpuree":("Voorraad — tins",70,"70 g tin","",None),
+ "Tomaat":("Groente & fruit",None,"","AH",100), "Komkommer":("Groente & fruit",None,"","AH",400),
+ "Sla":("Groente & fruit",None,"","AH",400), "Ui":("Groente & fruit",None,"","AH",150),
+ "Paprika":("Groente & fruit",None,"","AH",160), "Champignons":("Groente & fruit",250,"250 g box","AH",None),
+ "Broccoli":("Groente & fruit",None,"","AH",450), "Spinazie":("Groente & fruit",300,"300 g bag","AH",None),
+ "Sperziebonen":("Groente & fruit",None,"","AH",None), "Wortel":("Groente & fruit",None,"","AH",100),
+ "Aardappel":("Groente & fruit",None,"","AH",None), "Verse kruiden":("Groente & fruit",None,"","AH",None),
+ "Appel":("Groente & fruit",None,"","AH",180), "Sinaasappel":("Groente & fruit",None,"","AH",150),
+ "Banaan":("Groente & fruit",None,"","AH",120), "Granaatappelpitjes":("Groente & fruit",None,"","AH",250),
+ "Tonijn in water (tin, drained)":("Voorraad — tins",112,"160 g tin (112 g drained)","AH",None),
+ "Kikkererwten (tin, drained)":("Voorraad — tins",265,"400 g tin (265 g drained)","AH",None),
+ "Kidneybonen (tin, drained)":("Voorraad — tins",250,"400 g tin (250 g drained)","AH",None),
+ "Passata":("Voorraad — tins",500,"500 g carton","AH",None),
+ # Iranian shop, about once a month, kept in the freezer
+ "Sabzi (diepvries)":("Diepvries",None,"","Iranian shop",None),
+ "Sangak of barbari":("Brood",None,"","Iranian shop",None),
 }
 
-# Pantry: food -> (pack grams, label). Bought when it runs out.
-PANTRY = {  # weekly use -> pack; bought when it runs out
- "Havermout":(1000,"1 kg"),"Zilvervliesrijst (dry)":(1000,"1 kg"),"Quinoa (dry)":(500,"500 g"),"Volkoren pasta (dry)":(500,"500 g"),
- "Zelfrijzend bakmeel":(1000,"1 kg"),"Rode linzen (dry)":(500,"500 g"),"Gort (dry)":(500,"500 g"),"Maizena":(400,"400 g"),
- "Popcornmais":(350,"350 g (AH Valle del Sole)"),"Chiazaad":(250,"250 g"),"Walnoten":(200,"200 g (Lidl)"),"Pindakaas 100%":(350,"350 g, 100% pinda"),
- "Tahin":(300,"300 g jar"),"Pistache":(150,"150 g, shelled, unsalted"),"Dadels":(500,"500 g"),"Honing":(350,"350 g"),
- "Pure chocolade 70%+":(100,"100 g bar"),"Olijfolie":(460,"500 ml"),"Whey (ON Gold Standard)":(899,"899 g (AH)"),
+# Cupboard and freezer: food -> (pack grams, label). Bought when it runs out, so not on the weekly list.
+PANTRY = {
+ "Volkorenbrood":(800,"1 whole loaf (AH Liefde & Passie Volkoren), sliced and frozen the day you buy it"),
+ "Roomijs vanille":(400,"460 ml tub (Häagen-Dazs Vanilla)"),
+ "Bosvruchten (diepvries)":(500,"500 g bag, freezer"),
+ "Basmati volkoren (dry)":(500,"500 g (Tilda Wholegrain Basmati)"),"Quinoa (dry)":(500,"500 g"),
+ "Volkoren pasta (dry)":(500,"500 g"),"Havermout":(1000,"1 kg"),"Gort (dry)":(500,"500 g"),
+ "Tarwebloem":(1000,"1 kg"),"Zelfrijzend bakmeel":(1000,"1 kg"),"Maizena":(400,"400 g"),
+ "Rode linzen (dry)":(500,"500 g"),"Gele spliterwten (dry)":(500,"500 g"),
+ "Popcornmais":(350,"350 g (AH Valle del Sole)"),"Chiazaad":(250,"250 g"),
+ "Walnoten":(200,"200 g, kept in the fridge"),"Pistache":(150,"150 g, shelled, unsalted"),
+ "Pindakaas 100%":(350,"350 g, 100% pinda"),"Tahin":(300,"300 g jar"),"Dadels":(500,"500 g"),"Honing":(350,"350 g"),
+ "Pure chocolade 70%+":(100,"100 g bar, the best you can find"),
+ "Olijfolie":(460,"500 ml (AH Excellent Griekse extra vierge)"),
+ "Tomatenpuree":(70,"70 g tin"),
+ "Feta":(200,"200 g (AH Griekse feta)"),"Parmezaan":(150,"a piece of Parmigiano Reggiano"),"Roomboter":(250,"250 g"),
+ "Granaatappelmelasse":(130,"100 ml bottle"),
  "Berberis (zereshk)":(100,"100 g — Persian pantry"),
- "Spinazie (diepvries)":(450,"450 g bag"),"Tomatenpuree":(70,"70 g tin — 2 a week"),
- "Feta":(200,"200 g (AH Griekse feta)"),"Parmezaan":(150,"150 g block"),"Roomboter":(250,"250 g"),
 }
 
-# Per-trip notes shown next to an item.
-NOTES = {
- "Kipfilet":{"Saturday":"Sun bowl 240 · Mon zereshk ×2 630 — portion Sunday; Monday's in the fridge","Tuesday":"Wed pasta 210 · Thu pizza 160"},
- "Lamsbout mager":{"Saturday":"Sun chelo goosht"}, "Runderpoulet mager":{"Saturday":"ghormeh sabzi, cooked Sunday for Wednesday"},
- "Kipdijfilet":{"Tuesday":"Fri jujeh — marinate Thursday night"}, "Kogelbiefstuk":{"Tuesday":"Fri steak — freeze if the date is before Friday"},
- "Zalmfilet ASC":{"Tuesday":"Tue sabzi polo — cook today"}, "Verse kruiden":{"Saturday":"parsley, coriander, dill (ash, spread, omelet)","Tuesday":"dill, parsley, coriander, chives (sabzi polo)"},
- "Sabzi (ghormeh-kruiden)":{"Saturday":"fresh parsley + coriander + leek + spinach, or 1 frozen ghormeh mix (Persian pantry)"},
- "Iraans/Turks brood":{"Saturday":"sangak/barbari from the freezer; Turks brood as stand-in"},
- "Skyr 0%":{"Saturday":"","Tuesday":"~300 g is left over each week; when a full tub is still in the fridge, buy 5"},
- "Halfvolle melk":{"Saturday":"Tue + Thu oats, Wed sauce"},
+# A short hint shown under an item on the shopping list, whatever the week looks like.
+HINTS = {
+ "Sabzi (diepvries)": "frozen chopped herbs, plain, not fried: ghormeh mix for the stew, sabzi polo mix for the rice",
+ "Sangak of barbari": "portioned into the freezer",
+ "Verse kruiden": "parsley, coriander, dill, chives, mint",
+ "Kogelbiefstuk": "one thick piece each, about 3 cm",
+ "Lamsbout mager": "lean and trimmed, off the bone",
+ "Runderpoulet mager": "lean and trimmed",
+ "Rundergehakt mager": "lean, ground fresh",
+ "Zalm, zeebaars of dorade": "fillets, weighed without the head and bones; whichever looks best today. Cook it within a day",
+ "Witvis (kabeljauw, heek, schelvis)": "thick fillets; whichever looks best today. Cook it within a day",
+ "Tonijn in water (tin, drained)": "skipjack in water (Fish Tales)",
+ "Ei": "AH Biologisch",
+ "Kipfilet": "AH Scharrel",
+ "Kipdijfilet": "AH Scharrel",
 }
 
 PERSIAN = [
- ("Berberis (zereshk)", "Mon dinner + Tue lunch, 26 g/week", "100 g bag (lasts ~4 weeks)"),
- ("Dried fenugreek (shanbalileh)", "ghormeh sabzi, 1 tbsp/week", "1 bag (months)"),
- ("Limoo amani", "ghormeh sabzi, 2/week", "1 bag (months)"),
- ("Saffron", "zereshk polo, chelo, jujeh, frozen skyr", "1 g (≈ a month)"),
- ("Frozen ghormeh-sabzi herb mix (optional)", "instead of fresh herbs", "1 bag ≈ 1.5 weeks"),
- ("Sangak or barbari", "weekend breakfasts, Sat lunch: 240 g/week", "1 large bread, portioned into the freezer (≈ 2–3 weeks)"),
+ ("Frozen sabzi", "ghormeh sabzi and sabzi polo", "2 bags of each"),
+ ("Sangak or barbari", "Ana's omelet, the breakfast plate", "1 large bread, portioned into the freezer"),
+ ("Berberis (zereshk)", "zereshk polo", "100 g bag"),
+ ("Limoo amani", "ghormeh sabzi and gheymeh, 2 a pot", "1 bag (months)"),
+ ("Dried fenugreek (shanbalileh)", "ghormeh sabzi, 1 tbsp a pot", "1 bag (months)"),
+ ("Saffron", "rice, zereshk polo, jujeh, bastani", "1 g"),
+ ("Pomegranate molasses (rob-e anar)", "fesenjan", "1 bottle"),
+ ("Dried shallot (musir)", "mast-o-musir with the chips", "1 small bag"),
+ ("Sumac, golpar, rose water", "koobideh, crunchy chickpeas, bastani", "when they run out"),
 ]
-SPICES = "turmeric, cumin, paprika, cinnamon, oregano, dried mint, black pepper, nutmeg, iodised salt"
-AISLES = ["Groente & fruit","Vlees & vis","Zuivel & eieren","Brood","Diepvries","Voorraad — tins"]
+SPICES = "turmeric, cumin, paprika, cinnamon, oregano, dried mint, chili flakes, black pepper, nutmeg, mustard, capers, iodised salt"
+AISLES = ["Vlees","Vis","Brood","Groente & fruit","Vlees & vis","Zuivel & eieren","Diepvries","Voorraad — tins"]

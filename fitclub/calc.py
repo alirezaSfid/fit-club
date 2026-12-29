@@ -1,61 +1,88 @@
-"""Meal, day and week totals computed from data/foods.py and data/plan.py. Nothing is typed by hand."""
+"""Totals per dish and the day band of the dish library, computed from data/foods.py and data/dishes.py.
+
+The library promise: one dish per moment, any dish, and the day still lands inside the band.
+So the check is on the extremes: the lightest dish of every moment summed, and the heaviest.
+"""
 from data.foods import F
-from data.plan import W, DAYS
+from data.dishes import DISHES, MOMENTS, FOOD_TAGS, COUNTERS, DAYS
 
 PEOPLE = ("Alireza", "Ana")
-LEGUMES = {"Rode linzen (dry)", "Linzen (tin, drained)", "Witte bonen (tin, drained)",
-           "Kidneybonen (tin, drained)", "Kikkererwten (tin, drained)"}
-RED_MEAT = {"Lamsbout mager", "Runderpoulet mager", "Kogelbiefstuk"}
 
-# Targets: daily kcal band, weekly-average target, protein floor (not on Saturday), fibre weekly-average floor, red meat raw cap
+# Daily kcal band, protein floor, fibre floor (weekly average) per client.
 TARGETS = {
-    0: dict(lo=2130, hi=2250, avg=2200, p=165, f=30, red=500),
-    1: dict(lo=1370, hi=1480, avg=1400, p=100, f=25, red=300),
+    0: dict(lo=2130, hi=2250, p=165, f=30),
+    1: dict(lo=1370, hi=1480, p=100, f=25),
 }
-AVG_TOL = 15
-NO_PROTEIN_FLOOR_DAYS = {"Saturday"}   # social dinner is a budget, not a recipe
+ANA_FLOOR = 1300
+MOMENT_IDS = [m[0] for m in MOMENTS]
 
 
-def meal_tot(m, who):
+def dish_tot(d, who):
+    """(kcal, protein g, fibre g) of one dish for one client."""
+    if d.get("budget"):
+        return tuple(float(x) for x in d["budget"][who])
     k = p = f = 0.0
-    for r in m["rows"]:
-        if r[0] == "BUDGET":
-            b = r[1] if who == 0 else r[2]
-            k += b[0]; p += b[1]; f += b[2]
-            continue
-        food, a, n = r
+    for food, a, n in d["rows"]:
         g = a if who == 0 else n
         v = F[food]
         k += v[0] * g / 100; p += v[1] * g / 100; f += v[2] * g / 100
     return k, p, f
 
 
-def day_tot(day, who):
-    t = [0.0, 0.0, 0.0]
-    for m in W[day]:
-        mt = meal_tot(m, who)
-        t = [t[i] + mt[i] for i in range(3)]
-    return tuple(t)
+def tags(d):
+    """Typed tags plus the ones the foods imply (red meat, fish, legumes)."""
+    t = set(d.get("tags", []))
+    foods = {r[0] for r in d["rows"]}
+    for tag, members in FOOD_TAGS.items():
+        if foods & members:
+            t.add(tag)
+    return sorted(t)
 
 
-def legume_meals(day):
-    return [m["name"] for m in W[day] if any(r[0] in LEGUMES for r in m["rows"])]
+def tag_grams(d, tag):
+    """Raw grams of a counted food group in a dish, per client."""
+    members = FOOD_TAGS.get(tag, set())
+    return [sum(r[1 + who] for r in d["rows"] if r[0] in members) for who in (0, 1)]
 
 
-def red_meat_raw(who):
-    return sum((r[1] if who == 0 else r[2]) for d in DAYS for m in W[d] for r in m["rows"] if r[0] in RED_MEAT)
+def by_moment(moment):
+    return [d for d in DISHES if d["moment"] == moment]
 
 
-def summary(who):
-    days = [day_tot(d, who) for d in DAYS]
-    red = red_meat_raw(who)
-    return dict(
-        kcal=sum(x[0] for x in days) / 7, p=sum(x[1] for x in days) / 7, f=sum(x[2] for x in days) / 7,
-        lo=min(x[0] for x in days), hi=max(x[0] for x in days),
-        satp=day_tot("Saturday", who)[1], red=red, redc=red * 0.7,
-    )
+def everyday(moment):
+    """Dishes a client can pick on any day. Budget meals and day-bound dishes are judged apart."""
+    return [d for d in by_moment(moment) if not d.get("budget") and not d.get("days")]
 
 
-def day_pass(day, who):
-    t, (k, p, _f) = TARGETS[who], day_tot(day, who)
-    return t["lo"] <= k <= t["hi"] and (p >= t["p"] or day in NO_PROTEIN_FLOOR_DAYS)
+def moment_range(moment, who, i=0):
+    """(lowest, highest) kcal (i=0) or protein (i=1) among the everyday dishes of a moment."""
+    v = [dish_tot(d, who)[i] for d in everyday(moment)]
+    return min(v), max(v)
+
+
+def day_range(who):
+    """The lightest and the heaviest day a client can put together, and the lowest protein."""
+    lo = sum(moment_range(m, who)[0] for m in MOMENT_IDS)
+    hi = sum(moment_range(m, who)[1] for m in MOMENT_IDS)
+    p = sum(moment_range(m, who, 1)[0] for m in MOMENT_IDS)
+    return lo, hi, p
+
+
+def band_ok(who):
+    lo, hi, p = day_range(who)
+    t = TARGETS[who]
+    return t["lo"] <= lo and hi <= t["hi"] and p >= t["p"]
+
+
+def report():
+    """The assurance table, printed by build.py."""
+    L = []
+    for who, name in enumerate(PEOPLE):
+        t = TARGETS[who]
+        lo, hi, p = day_range(who)
+        L.append(f"{name}: any day lands between {lo:,.0f} and {hi:,.0f} kcal (band {t['lo']:,}–{t['hi']:,}), "
+                 f"protein at least {p:.0f} g (floor {t['p']}) — {'PASS' if band_ok(who) else 'OUTSIDE THE BAND'}")
+        for m in MOMENT_IDS:
+            a, b = moment_range(m, who)
+            L.append(f"    {m:<10} {a:>5.0f}–{b:<5.0f} kcal")
+    return "\n".join(L)
