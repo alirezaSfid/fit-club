@@ -11,6 +11,7 @@ from fitclub.calc import tags, tag_grams, band_ok, report, PEOPLE
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 VERSION = "5.0"
+APP_NAME = "Our table"      # under the icon on the phone, and the page title
 EGG = 55
 FONTS = [  # family, file, weight, style, unicode-range (None = the font's own)
     ("Philosopher", "philosopher-700.woff2", "700", "normal", None),
@@ -135,6 +136,14 @@ def build():
     html = env.get_template("index.html.j2").render(
         css=fonts_css() + "\n" + (ROOT / "templates/app.css").read_text(),
         data=json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"),
-        engine=(ROOT / "templates/engine.js").read_text(), sync=(ROOT / "templates/sync.js").read_text(), js=(ROOT / "templates/app.js").read_text(), version=VERSION)
+        engine=(ROOT / "templates/engine.js").read_text(), sync=(ROOT / "templates/sync.js").read_text(), js=(ROOT / "templates/app.js").read_text(), version=VERSION, name=APP_NAME)
     (ROOT / "index.html").write_text(html)
+    (ROOT / "manifest.webmanifest").write_text(json.dumps(manifest(), indent=2) + "\n")
     return html
+
+
+def manifest():
+    """What a phone needs to put the app on its home screen: the name and the icon (drawn by tools/make_icon.py)."""
+    return dict(name=APP_NAME, short_name=APP_NAME, start_url="./", scope="./", display="standalone",
+                background_color="#F3F6FA", theme_color="#F3F6FA",
+                icons=[dict(src=f"icon-{s}.png", sizes=f"{s}x{s}", type="image/png", purpose="any maskable") for s in (192, 512)])
