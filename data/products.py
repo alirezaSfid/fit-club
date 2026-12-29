@@ -7,6 +7,10 @@ SHOP_LABELS = {"AH": "Albert Heijn", "Iranian shop": "Iranian shop · check the 
 # A shop that is visited on one trip only: everything from it goes on that trip's list, whatever day it is eaten.
 # What is eaten after that trip's days is marked "freeze" on the list.
 SHOP_TRIP = {"Butcher": "sat", "Fish shop": "sat"}
+# One extra stop a week. The proposal plans for one of those shops, week by week from STOP_START (a Saturday):
+# that week uses the shop for at least one dinner and nothing from the others. Picking by hand is always free.
+STOP_ROTA = ["Butcher", "Butcher", "Fish shop"]
+STOP_START = "2027-01-02"
 P = {
  # butcher: the red meat, lean and trimmed
  "Kogelbiefstuk":("Vlees",None,"","Butcher",None),

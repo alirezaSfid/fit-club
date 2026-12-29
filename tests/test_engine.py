@@ -24,11 +24,12 @@ for (let i = 0; i < 26; i++) {
   const wrongTrip = [], shopTrip = {}; DATA.shops.forEach(sh => { if (sh.trip) shopTrip[sh.id] = sh.trip; });
   for (const t of DATA.trips) for (const g of E.shopping(plan, t.id)) for (const it of g.items) { const want = shopTrip[DATA.foods[it.food].shop]; if (want && want !== t.id) wrongTrip.push(it.food); }
   const dinners = plan.map(p => E.DISH[p.dinner]);
+  const stopsUsed = [...new Set(plan.flatMap(p => E.MOMS.flatMap(m => E.DISH[p[m]].rows.map(r => DATA.foods[r[0]].shop).filter(sh => shopTrip[sh]))))];
   const planned = DATA.counters.map(c => dinners.filter(x => x.tags.includes(c.tag)).length);
   const unsuited = plan.map((p, d) => E.MOMS.filter(m => { const x = E.DISH[p[m]]; return m !== 'lunch' && ((x.suits === 'weekend' && d > 1) || (x.suits === 'workday' && d < 2)); }).map(m => d + ':' + p[m])).flat();
   out.weeks.push({ wk, same: JSON.stringify(plan) === JSON.stringify(again), holes: plan.reduce((n, p) => n + E.MOMS.filter(m => !p[m]).length, 0),
     week: DATA.counters.map(c => E.countWeek(plan, c.tag)), grams: DATA.counters.map(c => c.maxGrams ? [E.gramsWeek(plan, c.tag, 0), E.gramsWeek(plan, c.tag, 1)] : null),
-    perDay, blocked, need, listed, wrongTrip, planned, unsuited, sundayPots: plan.map((p, d) => E.MOMS.filter(m => (E.DISH[p[m]] || {}).cook === 'sunday').length ? d : -1).filter(d => d >= 0) });
+    perDay, blocked, need, listed, wrongTrip, planned, unsuited, stopsUsed, stop: E.stopOf(wk), sundayPots: plan.map((p, d) => E.MOMS.filter(m => (E.DISH[p[m]] || {}).cook === 'sunday').length ? d : -1).filter(d => d >= 0) });
   wk = E.addDays(wk, 7);
 }
 // moving the social dinner, and swapping two days
@@ -132,3 +133,20 @@ def test_what_goes_with_the_social_dinner_follows_it(run):
     for f in out["follow"]:
         assert f == {"proposed": True, "onlyThere": True, "movedTo": True, "leftOld": True, "refused": True}, f
     assert all(out["followSwap"])
+
+
+def test_the_proposal_does_not_pass_a_planned_maximum(run):
+    data, out = run
+    for w in out["weeks"]:
+        for i, c in enumerate(data["counters"]):
+            if c.get("planMax") is not None:
+                assert w["week"][i] <= c["planMax"], (w["wk"], c["tag"], w["week"][i])
+
+
+def test_a_proposed_week_makes_one_extra_stop_and_uses_it(run):
+    data, out = run
+    if not data["stops"]["rota"]:
+        pytest.skip("no extra stops in this library")
+    assert {w["stop"] for w in out["weeks"]} == set(data["stops"]["rota"])
+    for w in out["weeks"]:
+        assert w["stopsUsed"] == [w["stop"]], (w["wk"], w["stop"], w["stopsUsed"])

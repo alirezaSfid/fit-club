@@ -10,6 +10,9 @@ function makeEngine(DATA) {
   const DAYS = DATA.days;
   const IN = {};
   MOMS.forEach(m => { IN[m] = DATA.dishes.filter(d => d.m === m); });
+  const SHOPTRIP = {}; DATA.shops.forEach(sh => { if (sh.trip) SHOPTRIP[sh.id] = sh.trip; });      // shops visited on one trip only
+  const STOPS = {};                      // dish id → the one-trip shops its foods come from
+  DATA.dishes.forEach(d => { STOPS[d.id] = []; d.rows.forEach(r => { const sh = (DATA.foods[r[0]] || {}).shop; if (SHOPTRIP[sh] && STOPS[d.id].indexOf(sh) < 0) STOPS[d.id].push(sh); }); });
 
   /* ---------- dates: local time, the week starts on Saturday ---------- */
   function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -105,12 +108,20 @@ function makeEngine(DATA) {
   function used(plan, dish) { for (let d = 0; d < 7; d++) for (const m of MOMS) { const x = dishAt(plan, d, m); if (x && (x.id === dish.id || (dish.family && x.family === dish.family && x.m === dish.m))) return true; } return false; }
 
   /* ---------- the proposed week ---------- */
-  function attempt(r) {
+  /* The one extra stop the proposal plans for in a week (butcher or fish shop, in turn). */
+  function stopOf(weekKey) {
+    const R = DATA.stops;
+    if (!R || !R.rota.length) return null;
+    const n = Math.round((parse(weekKey) - parse(R.start)) / 6048e5), k = R.rota.length;
+    return R.rota[((n % k) + k) % k];
+  }
+  function attempt(r, stop) {
+    const away = d => stop !== null && STOPS[d.id].some(sh => sh !== stop);       // needs an extra stop that is not this week's
     const plan = Array.from({ length: 7 }, () => ({}));
     const social = IN.dinner.find(d => has(d, 'social'));
     if (social) { plan[DATA.socialDay].dinner = social.id; (FOLLOW[social.id] || []).forEach(f => { plan[DATA.socialDay][f.m] = f.id; }); }
     const free = []; for (let d = 0; d < 7; d++) if (!plan[d].dinner) free.push(d);
-    const pool = shuffled(IN.dinner.filter(d => !d.budget), r);
+    const pool = shuffled(IN.dinner.filter(d => !d.budget && !away(d)), r);
 
     // 1. choose the dinners: first the ones the week needs (fish, legumes), then whatever sounds good
     const chosen = [];
@@ -120,6 +131,7 @@ function makeEngine(DATA) {
         const n = chosen.filter(x => has(x, c.tag)).length;
         if (c.maxWeek && n >= c.maxWeek) return false;
         if (c.planDinners != null && n >= c.planDinners) return false;
+        if (c.planMax != null && n >= c.planMax) return false;
         if (c.maxGrams) for (let who = 0; who < 2; who++) {
           const g = chosen.reduce((s, x) => s + (x.grams[c.tag] ? x.grams[c.tag][who] : 0), 0);
           if (g + dish.grams[c.tag][who] > c.maxGrams[who]) return false;
@@ -128,11 +140,14 @@ function makeEngine(DATA) {
       if (dish.suits && chosen.filter(x => x.suits === dish.suits).length >= free.filter(d => (d < 2) === (dish.suits === 'weekend')).length) return false;
       return !chosen.some(x => x.id === dish.id || (dish.family && x.family === dish.family));
     };
+    if (stop !== null) { const first = pool.find(d => STOPS[d.id].indexOf(stop) >= 0 && fits(d)); if (first) chosen.push(first); }     // the stop is worth making
+    const spare = c => DATA.dishes.filter(d => d.m !== 'dinner' && has(d, c.tag) && !d.budget && !d.leftover && !d.days && !away(d));  // what the other moments can bring
     for (const c of DATA.counters) {
       if (!c.minWeek) continue;
+      const want = Math.min(c.planDinners != null ? c.planDinners : 99, Math.max(0, c.minWeek - spare(c).length));
       for (const dish of pool) {
         if (chosen.length >= free.length) break;
-        if (chosen.filter(x => has(x, c.tag)).length >= (c.planDinners != null ? Math.min(c.planDinners, c.minWeek) : c.minWeek)) break;
+        if (chosen.filter(x => has(x, c.tag)).length >= want) break;
         if (has(dish, c.tag) && fits(dish)) chosen.push(dish);
       }
     }
@@ -164,7 +179,7 @@ function makeEngine(DATA) {
     // 3. a minimum the dinners leave open comes from the other moments, on days spread over the week
     for (const c of DATA.counters) {
       if (!c.minWeek) continue;
-      const extras = shuffled(DATA.dishes.filter(d => d.m !== 'dinner' && has(d, c.tag) && !d.budget && !d.leftover && !d.days), r);
+      const extras = shuffled(spare(c), r);
       const days = shuffled([0, 1, 2, 3, 4, 5, 6], r);
       for (let k = 0; k < extras.length * 2 && countWeek(plan, c.tag) < c.minWeek; k++) {
         const dish = extras[k % extras.length];
@@ -178,7 +193,8 @@ function makeEngine(DATA) {
     const pick = (day, m, prefer) => {
       if (plan[day][m]) return;
       const yesterday = day > 0 ? dishAt(plan, day - 1, m) : null;
-      const ok = shuffled(IN[m], r).filter(d => (!d.budget || d.days) && !d.leftover).filter(d => !blocked(plan, day, m, d));
+      const full = d => DATA.counters.some(c => c.planMax != null && has(d, c.tag) && countWeek(plan, c.tag) >= c.planMax);
+      const ok = shuffled(IN[m], r).filter(d => (!d.budget || d.days) && !d.leftover && !away(d) && !full(d)).filter(d => !blocked(plan, day, m, d));
       const today = MOMS.map(x => dishAt(plan, day, x)).filter(Boolean);
       const times = d => { let n = 0; for (let i = 0; i < 7; i++) for (const x of MOMS) { const y = dishAt(plan, i, x); if (y && (y.id === d.id || (d.family && y.family === d.family))) n++; } return n; };
       const short = DATA.counters.filter(c => c.minWeek && countWeek(plan, c.tag) < c.minWeek);        // minimums the week has not reached yet
@@ -212,7 +228,7 @@ function makeEngine(DATA) {
     const base = hash(weekKey + '|' + DATA.dishes.length);
     let best = null, bestScore = 1e9;
     for (let i = 0; i < 40 && bestScore > 0; i++) {
-      const plan = attempt(rng(base + i * 7919));
+      const plan = attempt(rng(base + i * 7919), stopOf(weekKey));
       const s = shortfall(plan);
       if (s < bestScore) { bestScore = s; best = plan; }
     }
@@ -262,7 +278,6 @@ function makeEngine(DATA) {
     if (u.piece) { const k = Math.max(1, Math.ceil(g / u.piece - 0.05)); return Math.round(g).toLocaleString('en-US') + ' g · about ' + k; }
     return Math.round(g).toLocaleString('en-US') + ' g';
   }
-  const SHOPTRIP = {}; DATA.shops.forEach(sh => { if (sh.trip) SHOPTRIP[sh.id] = sh.trip; });      // shops visited on one trip only
   function shopping(plan, tripId) {
     const need = {};
     for (let d = 0; d < 7; d++) for (const m of MOMS) {
@@ -297,7 +312,7 @@ function makeEngine(DATA) {
   }
 
   return { DISH, MOMS, IN, ymd, parse, addDays, dayIndex, weekOf, has, dishAt, blocked, place, swap, plannedOn, propose, repair,
-           counters, countWeek, countDay, gramsWeek, shopping, tripMeals, tripOf, amount, buy };
+           counters, countWeek, countDay, gramsWeek, shopping, tripMeals, tripOf, stopOf, amount, buy };
 }
 
 root.makeEngine = makeEngine;

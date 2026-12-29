@@ -47,6 +47,8 @@ python build.py
 How the proposed week follows the menu:
 
 - A counter with `plan_dinners` (legumes: 2) gets at most that many dinners in a proposed week, so the favourites keep their evenings. The rest of the week's minimum comes from the other moments, on days spread over the week.
+- A counter with `plan_max` (fish: 2) gets at most that many dishes in a proposed week.
+- One extra stop a week: `STOP_ROTA` in `data/products.py` says which one-trip shop the proposal plans for, week by week (butcher, butcher, fish shop). That week uses the shop for at least one dinner and nothing from the others. Picking by hand is free, and the list then shows both shops.
 - `suits="weekend"` on a dinner (fresh fish) puts it on Saturday or Sunday. The picker still offers it on any day.
 - A dish with `days` is proposed on its day, whichever moment it belongs to.
 - A dish with `goes_with` fills its moment on the day its dish is on the menu and follows it when that dish moves. It cannot be picked. The social dinner is dinner and the TV snack in one, so its day has no TV snack of its own.

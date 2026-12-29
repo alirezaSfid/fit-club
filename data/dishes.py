@@ -68,9 +68,10 @@ FOOD_TAGS = {
 #   show                 False = a rule the picker enforces without a counter on screen
 #   plan_dinners         the proposal plans at most this many dinners with the tag, so the favourites keep their
 #                        evenings; the rest of the week's minimum comes from the other moments (the legume TV snacks)
+#   plan_max             the proposal plans at most this many dishes with the tag in a week (the picker does not mind)
 COUNTERS = [
     dict(tag="red_meat", label="Red meat", max_week=3, max_grams=(300, 300), show=True),
-    dict(tag="fish", label="Fish", min_week=1, show=True),
+    dict(tag="fish", label="Fish", min_week=1, plan_max=2, show=True),
     dict(tag="legumes", label="Legumes", min_week=4, max_day=1, plan_dinners=2, show=True),
     dict(tag="social", label="Social dinner", max_week=1, show=True),
     dict(tag="skyr", label="Skyr", max_day=1, show=False),
