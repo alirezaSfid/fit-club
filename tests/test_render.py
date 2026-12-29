@@ -19,6 +19,23 @@ def test_every_screen_fits_a_phone():
     assert res.returncode == 0, res.stdout + res.stderr
 
 
+def test_the_home_screen_gets_a_name_and_an_icon():
+    import json, re, struct
+    sys.path.insert(0, str(ROOT))
+    from fitclub.render import build, APP_NAME
+    html = build()
+    assert f'<meta name="apple-mobile-web-app-title" content="{APP_NAME}">' in html and f"<title>{APP_NAME}</title>" in html
+    assert len(APP_NAME) <= 12, "an iPhone cuts a longer name off under the icon"
+    links = re.findall(r'<link rel="(apple-touch-icon|icon|manifest)"[^>]*href="([^"]+)"', html)
+    assert {"apple-touch-icon", "icon", "manifest"} <= {rel for rel, _ in links}
+    assert all((ROOT / href).exists() for _, href in links), links
+    m = json.loads((ROOT / "manifest.webmanifest").read_text())
+    assert m["name"] == APP_NAME and m["display"] == "standalone"
+    for src, size in [("icon-180.png", 180)] + [(i["src"], int(i["sizes"].split("x")[0])) for i in m["icons"]]:
+        head = (ROOT / src).read_bytes()[:24]
+        assert head[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", head[16:24]) == (size, size), src
+
+
 def test_no_class_is_styled_as_its_own_rule_in_two_sections():
     """The stylesheet is one file in sections. A class that is a plain selector in two of them is two things with one name."""
     import re
