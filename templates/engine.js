@@ -292,6 +292,34 @@ function makeEngine(DATA) {
     if (u.piece) { const k = Math.max(1, Math.ceil(g / u.piece - 0.05)); return Math.round(g).toLocaleString('en-US') + ' g · about ' + k; }
     return Math.round(g).toLocaleString('en-US') + ' g';
   }
+  /* What is left of an open pack from an earlier trip of the week counts for this trip, as long as it keeps
+     (DATA.foods[f].keeps = days after opening). Returns the grams of this trip's need that the open pack covers. */
+  function carried(plan, tripId, f) {
+    const u = DATA.foods[f] || {};
+    if (!u.pack || u.keeps == null || SHOPTRIP[u.shop]) return 0;
+    const uses = [];
+    for (let d = 0; d < 7; d++) for (const m of MOMS) {
+      const dish = dishAt(plan, d, m);
+      if (!dish || dish.budget) continue;
+      for (const row of dish.rows) if (row[0] === f) uses.push({ d: d, g: row[1] + row[2], trip: tripOf(d, m, dish) });
+    }
+    let left = 0, opened = 0;            // the open pack: grams in it, and the day it was opened
+    for (const t of DATA.trips) {
+      let fresh = 0, taken = 0;
+      const mine = uses.filter(x => x.trip === t.id);
+      for (const x of mine) {
+        const k = x.d - opened <= u.keeps ? Math.min(left, x.g) : 0;
+        left -= k; taken += k; x.rest = x.g - k; fresh += x.rest;
+      }
+      if (t.id === tripId) return taken;
+      const packs = Math.ceil(fresh / u.pack - 1e-9);
+      if (!packs) continue;
+      let sum = 0;
+      for (const x of mine) { sum += x.rest; if (sum > (packs - 1) * u.pack + 1e-9) { opened = x.d; break; } }      // the day the last pack is opened
+      left = packs * u.pack - fresh;
+    }
+    return 0;
+  }
   function shopping(plan, tripId) {
     const need = {};
     for (let d = 0; d < 7; d++) for (const m of MOMS) {
@@ -311,7 +339,8 @@ function makeEngine(DATA) {
     const groups = [];
     for (const shop of DATA.shops) for (const aisle of DATA.aisles) {
       const items = Object.keys(need).filter(f => DATA.foods[f].shop === shop.id && DATA.foods[f].aisle === aisle).sort()
-        .map(f => Object.assign(need[f], { buy: buy(f, need[f].g), hint: DATA.foods[f].hint || '' }));
+        .map(f => { const have = carried(plan, tripId, f); return Object.assign(need[f], { carry: have, buy: buy(f, need[f].g - have), hint: DATA.foods[f].hint || '' }); })
+        .filter(it => it.g - it.carry > 1e-9);                                  // the open pack covers it all: nothing to buy
       if (items.length) groups.push({ shop: shop.label, aisle: aisle, items: items });
     }
     return groups;
@@ -326,7 +355,7 @@ function makeEngine(DATA) {
   }
 
   return { DISH, MOMS, IN, START, off, ymd, parse, addDays, dayIndex, weekOf, has, dishAt, blocked, place, swap, plannedOn, propose, repair,
-           counters, countWeek, countDay, gramsWeek, shopping, tripMeals, tripOf, stopOf, amount, buy };
+           counters, countWeek, countDay, gramsWeek, shopping, carried, tripMeals, tripOf, stopOf, amount, buy };
 }
 
 root.makeEngine = makeEngine;

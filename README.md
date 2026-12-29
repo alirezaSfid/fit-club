@@ -51,6 +51,7 @@ How the proposed week follows the menu:
 - One extra stop a week: `STOP_ROTA` in `data/products.py` says which one-trip shop the proposal plans for, week by week (butcher, butcher, fish shop). That week uses the shop for at least one dinner and nothing from the others. Picking by hand is free, and the list then shows both shops.
 - `suits="weekend"` on a dinner (fresh fish) puts it on Saturday or Sunday. The picker still offers it on any day.
 - A dish with `days` is proposed on its day, whichever moment it belongs to.
+- `KEEPS` in `data/products.py` says how many days an opened pack keeps. What is left of Saturday's pack counts toward Tuesday's list when the dish that uses it is eaten within that time, so an open tub is not bought twice. A food that is not listed never carries over.
 - `START` in `data/dishes.py` is the day the menu starts. Before it the app shows nothing to follow or tick: only a look at the first week and the first shopping list. A day before it has no dishes and counts for nothing. Set it to `None` when the menu simply runs.
 - `PLANNED` in `data/dishes.py` holds a week that was planned by hand. For that week the app proposes exactly that, and swapping stays free. A day before `START` is `None`. Remove a week when it is over.
 - A dish with `goes_with` fills its moment on the day its dish is on the menu and follows it when that dish moves. It cannot be picked. The social dinner is dinner and the TV snack in one, so its day has no TV snack of its own.

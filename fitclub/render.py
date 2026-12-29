@@ -5,7 +5,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, SOCIAL_DAY, LEFTOVER_LUNCHES, FOOD_TAGS, STATUS, PLANNED, START
 from data.recipes import recipe_for
-from data.products import P, PANTRY, HINTS, PERSIAN, SPICES, AISLES, SHOPS, SHOP_LABELS, SHOP_TRIP, STOP_ROTA, STOP_START
+from data.products import P, PANTRY, HINTS, PERSIAN, SPICES, AISLES, SHOPS, SHOP_LABELS, SHOP_TRIP, STOP_ROTA, STOP_START, KEEPS
 from data.sync import SYNC_URL
 from fitclub.calc import tags, tag_grams, band_ok, report, PEOPLE
 
@@ -98,7 +98,7 @@ def app_data():
     used = {r[0] for d in DISHES for r in d["rows"]}
     for f in sorted(used):
         aisle, pack, label, shop, piece = P.get(f, ("", None, "", "", None))
-        foods[f] = dict(shop=shop, aisle=aisle, pack=pack, label=label, piece=piece, pantry=f in PANTRY, hint=HINTS.get(f, ""))
+        foods[f] = dict(shop=shop, aisle=aisle, pack=pack, label=label, piece=piece, pantry=f in PANTRY, hint=HINTS.get(f, ""), keeps=KEEPS.get(f))
     foods["Ei"]["unit"] = ["egg", "eggs"]
     foods["Ei"]["piece"] = EGG
     dishes = []

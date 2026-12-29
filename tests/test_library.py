@@ -2,7 +2,7 @@
 import pytest
 from data.dishes import DISHES, MOMENTS, DAYS, COUNTERS, TRIPS, FOOD_TAGS, STATUS, SOCIAL_DAY, PLANNED, START
 from data.foods import F
-from data.products import P, PANTRY, SHOPS, AISLES, SHOP_TRIP, STOP_ROTA, STOP_START
+from data.products import P, PANTRY, SHOPS, AISLES, SHOP_TRIP, STOP_ROTA, STOP_START, KEEPS
 from data.recipes import RECIPES, SAME_AS
 from fitclub.calc import dish_tot, tags, day_range, moment_range, everyday, by_moment, TARGETS, ANA_FLOOR, MOMENT_IDS, PEOPLE
 
@@ -123,6 +123,13 @@ def test_the_start_week_is_planned_by_hand():
     first = datetime.date.fromisoformat(START)
     saturday = first - datetime.timedelta(days=(first.weekday() + 2) % 7)
     assert first == saturday or saturday.isoformat() in PLANNED, "a menu that starts mid-week needs its first days in PLANNED"
+
+
+def test_only_packed_foods_carry_over():
+    for f, days in KEEPS.items():
+        assert f in P and P[f][1], f                       # sold in a pack
+        assert isinstance(days, int) and 0 < days < 7, f
+        assert P[f][3] not in SHOP_TRIP, f
 
 
 def test_recipes_point_at_real_dishes():

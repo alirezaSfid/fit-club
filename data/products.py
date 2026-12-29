@@ -11,6 +11,15 @@ SHOP_TRIP = {"Butcher": "sat", "Fish shop": "sat"}
 # that week uses the shop for at least one dinner and nothing from the others. Picking by hand is always free.
 STOP_ROTA = ["Butcher", "Butcher", "Fish shop"]
 STOP_START = "2027-01-02"
+# Days an opened pack keeps in the fridge. What is left of Saturday's pack counts toward Tuesday's list when the dish
+# that uses it is eaten within that many days after the pack was opened. A food that is not listed never carries over.
+KEEPS = {
+    "Griekse yoghurt 5%": 5,    # on the label: once opened, consume within 5 days
+    "Skyr 0%": 3,               # an estimate, kept short on purpose: correct it from the pack
+    "Halfvolle melk": 3,        # an estimate, kept short on purpose: correct it from the pack
+    "Hüttenkäse": 2,            # an estimate, kept short on purpose: correct it from the pack
+}
+
 P = {
  # butcher: the red meat, lean and trimmed
  "Kogelbiefstuk":("Vlees",None,"","Butcher",None),

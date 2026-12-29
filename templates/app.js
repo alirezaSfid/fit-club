@@ -215,7 +215,8 @@ function viewShop() {
     lastShop = g.shop;
     g.items.forEach(it => {
       h += '<li><button class="it' + (ticks[it.food] ? ' got' : '') + '" data-act="buy" data-f="' + esc(it.food) + '" aria-pressed="' + !!ticks[it.food] + '"><span class="box">' + CHECK + '</span>' +
-        '<span class="it-txt"><b>' + esc(foodName(it.food)) + '</b><em>' + esc(it.buy) + '</em><small>' + esc(it.hint || it.dishes.join(', ')) + (it.keep.length ? ' · <b>' + (it.soon ? 'freeze the part for ' : 'freeze it for ') + esc(listDays(it.keep)) + '</b>' : '') + '</small></span></button></li>';
+        '<span class="it-txt"><b>' + esc(foodName(it.food)) + '</b><em>' + esc(it.buy) + '</em><small>' + esc(it.hint || it.dishes.join(', ')) + (it.keep.length ? ' · <b>' + (it.soon ? 'freeze the part for ' : 'freeze it for ') + esc(listDays(it.keep)) + '</b>' : '') +
+        (it.carry ? ' · <b>with what is left from ' + esc(DATA.days[DATA.trips[0].day]) + '</b>' : '') + '</small></span></button></li>';
     });
     h += '</ul></section>';
   });
