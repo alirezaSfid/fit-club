@@ -1,4 +1,14 @@
-"""The dish library. Every dish in a moment is interchangeable; the app proposes a week and the clients swap freely.
+"""The dish library (diet plan v5, 29 Dec 2026). Every dish in a moment is interchangeable; the app proposes a week and
+the clients swap freely.
+
+How the day stays in the band with free choice: every dish of a moment has the same size.
+                 breakfast   lunch   tea   dinner   TV snack
+  Alireza kcal      495       640    180     640      240       day 2,174 to 2,220 (band 2,130 to 2,250)
+  Ana kcal          320       400    125     400      167       day 1,390 to 1,434 (band 1,370 to 1,480)
+Protein is carried by breakfast and lunch (Alireza at least 39 g and 70 g, Ana 25 g and 41 g), so dinner and the two treats
+are free to be what they like best. Lunch and dinner are the same size, so a leftover lunch is last night's exact portion.
+Red meat differs per dish (100 to 150 g raw for Alireza): the 300 g a week decides whether two or three fit.
+Nothing depends on a Sunday cook-up, so no dish uses cook="sunday".
 
 STATUS
   "sample"  the v4 dishes re-filed by moment so the app can be designed. The grams are the v4 grams, so a free
@@ -26,7 +36,7 @@ A dish
   guide     the lines shown for a budget meal
 """
 
-STATUS = "sample"
+STATUS = "final"
 
 # id, label, time, weekend time
 MOMENTS = [
@@ -41,13 +51,13 @@ DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Fri
 
 # Foods that make a dish count towards a week counter.
 FOOD_TAGS = {
-    "red_meat": {"Lamsbout mager", "Runderpoulet mager", "Kogelbiefstuk"},
-    "fish": {"Zalmfilet ASC"},
-    "legumes": {"Rode linzen (dry)", "Linzen (tin, drained)", "Witte bonen (tin, drained)",
-                "Kidneybonen (tin, drained)", "Kikkererwten (tin, drained)"},
+    "red_meat": {"Lamsbout mager", "Runderpoulet mager", "Kogelbiefstuk", "Rundergehakt mager"},
+    "fish": {"Zalm, zeebaars of dorade", "Witvis (kabeljauw, heek, schelvis)", "Tonijn in water (tin, drained)"},
+    "legumes": {"Rode linzen (dry)", "Gele spliterwten (dry)", "Kidneybonen (tin, drained)", "Kikkererwten (tin, drained)"},
+    "skyr": {"Skyr 0%"},
 }
 
-# The week counters (decisions of 7 Nov and 18 Dec 2026). The app keeps count; the clients never do.
+# The week counters (decisions of 7 Nov, 18 Dec and 29 Dec 2026). The app keeps count; the clients never do.
 #   max_week / min_week  dishes per week          max_day  dishes per day
 #   max_grams            raw grams per week, per client (Alireza, Ana)
 #   show                 False = a rule the picker enforces without a counter on screen
@@ -62,13 +72,13 @@ COUNTERS = [
 # Shopping trips: the moments each one covers, first to last, inside the Saturday-to-Friday week.
 TRIPS = [
     dict(id="sat", day="Saturday", label="Saturday shop", first=("Saturday", "breakfast"), last=("Tuesday", "lunch"),
-         covers="Saturday to Tuesday lunch, and the Sunday cook-up"),
+         covers="Saturday to Tuesday lunch"),
     dict(id="tue", day="Tuesday", label="Tuesday shop", first=("Tuesday", "tea"), last=("Friday", "tv"),
          covers="Tuesday dinner to Friday"),
 ]
 
 SOCIAL_DAY = "Saturday"     # where the proposal puts the social dinner; the clients move it when the party is elsewhere
-LEFTOVER_LUNCHES = 2        # the proposal plans at most this many "cook double" lunches a week
+LEFTOVER_LUNCHES = 3        # the proposal plans at most this many "cook double" lunches a week
 
 DISHES = []
 
@@ -77,122 +87,200 @@ def D(id, moment, name, rows=None, **kw):
     DISHES.append(dict(id=id, moment=moment, name=name, rows=rows or [], **kw))
 
 
-# ---------------------------------------------------------------- breakfast
-D("spread", "breakfast", "Persian breakfast spread",
-  [("Iraans/Turks brood", 50, 30), ("Feta", 30, 25), ("Ei", 110, 55), ("Hüttenkäse", 110, 90), ("Walnoten", 5, 5),
+# ---------------------------------------------------------------- breakfast   Alireza ~495 kcal, Ana ~320
+D("spread", "breakfast", "Bread, feta, walnuts and herbs",
+  [("Volkorenbrood", 45, 25), ("Feta", 20, 15), ("Ei", 110, 55), ("Hüttenkäse", 120, 90), ("Walnoten", 6, 4),
    ("Komkommer", 100, 100), ("Tomaat", 100, 100), ("Verse kruiden", 20, 20)],
-  fa="صبحانه ایرانی", icon="🫓", about="Warm bread, feta, eggs, walnuts, herbs and tea.", suits="weekend",
-  tip="Warm the bread from frozen, 3 minutes in the air fryer.")
+  fa="نان و پنیر و گردو", icon="🫓", about="The Persian breakfast plate, with boiled eggs and tea.", suits="weekend",
+  ahead="boil the eggs for breakfast (8 minutes)",
+  tip="Sangak from the freezer instead of the loaf: same grams, 3 minutes in the air fryer. With eggs boiled the evening before it is a workday breakfast too.")
 D("omelet", "breakfast", "Ana's omelet with Iranian bread",
-  [("Ei", 165, 110), ("Roomboter", 5, 4), ("Iraans/Turks brood", 70, 45), ("Feta", 20, 15),
-   ("Tomaat", 100, 100), ("Komkommer", 100, 50), ("Verse kruiden", 20, 20)],
-  fa="املت آنا", icon="🍳", about="In butter, covered, on low heat. Feta and herbs on top.", suits="weekend")
+  [("Ei", 165, 110), ("Roomboter", 5, 3), ("Sangak of barbari", 33, 20), ("Hüttenkäse", 120, 70), ("Tomaat", 100, 100), ("Komkommer", 50, 50), ("Verse kruiden", 20, 20)],
+  fa="املت آنا", icon="🍳", about="In butter, covered, on low heat. Cottage cheese, herbs and tomato beside it.", suits="weekend")
+D("cottage-toast", "breakfast", "Toast with cottage cheese, tomato and egg",
+  [("Volkorenbrood", 75, 52), ("Hüttenkäse", 130, 100), ("Ei", 110, 55), ("Tomaat", 100, 100), ("Komkommer", 100, 50), ("Olijfolie", 2, 1)],
+  icon="🍅", about="Five minutes, with black pepper and a little olive oil.", suits="workday",
+  ahead="boil the eggs for breakfast (8 minutes)")
+D("pb-banana", "breakfast", "Peanut butter and banana toast",
+  [("Volkorenbrood", 55, 38), ("Pindakaas 100%", 20, 12), ("Banaan", 100, 70), ("Skyr 0%", 250, 160)],
+  icon="🍌", about="With a small bowl of skyr and cinnamon.", suits="workday")
+D("smoothie", "breakfast", "Banana and berry smoothie",
+  [("Skyr 0%", 250, 170), ("Halfvolle melk", 250, 150), ("Banaan", 120, 80), ("Bosvruchten (diepvries)", 150, 100),
+   ("Pindakaas 100%", 8, 5)],
+  icon="🥤", about="One minute in the blender. Goes in a bottle on an office day.", suits="workday")
 D("skyrbowl", "breakfast", "Skyr bowl with berries",
-  [("Skyr 0%", 330, 210), ("Havermout", 45, 25), ("Bosvruchten (diepvries)", 125, 100), ("Walnoten", 10, 6), ("Chiazaad", 10, 5)],
-  icon="🫐", about="Skyr, oats, warm berries, walnuts.", suits="workday", tags=["skyr"])
-D("oats", "breakfast", "Overnight oats",
-  [("Havermout", 55, 35), ("Whey (ON Gold Standard)", 30, 18), ("Halfvolle melk", 150, 100),
-   ("Bosvruchten (diepvries)", 125, 100), ("Chiazaad", 10, 5)],
-  icon="🥣", about="A jar from the fridge. Packs for an office day.", suits="workday",
-  ahead="mix the oats jars for breakfast")
+  [("Skyr 0%", 330, 210), ("Havermout", 35, 22), ("Bosvruchten (diepvries)", 125, 100), ("Walnoten", 10, 6), ("Chiazaad", 8, 5)],
+  icon="🫐", about="Skyr, oats, warm berries, walnuts. Packs in a jar.", suits="workday")
 
-# ---------------------------------------------------------------- lunch
-D("pasta", "lunch", "Creamy chicken and mushroom pasta",
-  [("Volkoren pasta (dry)", 65, 35), ("Kipfilet", 130, 80), ("Champignons", 150, 100), ("Ui", 40, 40),
-   ("Halfvolle melk", 150, 100), ("Maizena", 7, 5), ("Parmezaan", 15, 8), ("Skyr 0%", 80, 40), ("Olijfolie", 3, 2),
-   ("Spinazie (diepvries)", 50, 50), ("Sla", 150, 150)],
-  icon="🍝", about="A sauce that really thickens, with parmesan and nutmeg.",
-  tip="Brown the mushrooms in a dry pan first. Parmesan and skyr go in off the heat.")
-D("jujeh", "lunch", "Jujeh kabab with quinoa",
-  [("Kipdijfilet", 200, 120), ("Quinoa (dry)", 50, 30), ("Ui", 50, 40), ("Skyr 0%", 130, 80), ("Olijfolie", 4, 3),
-   ("Komkommer", 80, 80), ("Sla", 150, 150), ("Tomaat", 100, 100)],
-  fa="جوجه‌کباب", icon="🍗", about="Saffron and lemon chicken thighs, mast-o-khiar on the side.",
-  ahead="marinate the jujeh (thighs, half the skyr, onion, saffron, lemon)",
-  tip="Air fryer, 15 minutes at 200 °C, turned once.")
+# ---------------------------------------------------------------- lunch   Alireza ~640 kcal, Ana ~400
+D("salad-chicken", "lunch", "Big chicken salad",
+  [("Kipfilet", 230, 130), ("Sla", 200, 200), ("Tomaat", 150, 100), ("Komkommer", 100, 100), ("Volkorenbrood", 60, 35), ("Parmezaan", 15, 10), ("Griekse yoghurt 5%", 40, 30), ("Olijfolie", 9, 5)],
+  icon="🥗", about="Warm chicken, crisp croutons, parmesan and a lemon-garlic dressing.",
+  tip="Dressing: the yoghurt, the oil, lemon, garlic, mustard and half the parmesan, whisked.")
+D("salad-nicoise", "lunch", "Big salad with egg and tuna",
+  [("Tonijn in water (tin, drained)", 205, 131), ("Ei", 165, 55), ("Aardappel", 100, 100), ("Sperziebonen", 150, 100), ("Sla", 150, 150), ("Tomaat", 100, 100), ("Olijfolie", 4, 4)],
+  icon="🥚", about="Niçoise: soft eggs, tuna, warm potatoes and green beans.",
+  tip="Dress the potatoes while they are warm: oil, lemon, mustard, capers if you have them.")
+D("soup-jo", "lunch", "Soup-e jo with bread",
+  [("Kipfilet", 220, 125), ("Gort (dry)", 35, 20), ("Wortel", 100, 80), ("Ui", 50, 40), ("Champignons", 100, 80),
+   ("Halfvolle melk", 150, 100), ("Olijfolie", 3, 3), ("Volkorenbrood", 40, 25)],
+  fa="سوپ جو", icon="🍲", about="The creamy barley and chicken soup, with lemon and parsley.",
+  tip="Pressure cooker: barley and chicken together, 20 minutes. Milk goes in at the end.")
+D("soup-tomato", "lunch", "Tomato soup with a cheese toastie",
+  [("Passata", 290, 210), ("Paprika", 100, 80), ("Ui", 50, 40), ("Wortel", 60, 50), ("Kipfilet", 200, 110), ("Volkorenbrood", 60, 35), ("Mozzarella light", 40, 25), ("Olijfolie", 6, 3)],
+  icon="🍅", about="Roasted pepper and tomato soup with shredded chicken, and bread with melted mozzarella.",
+  tip="Roast the pepper and onion in the air fryer first; it makes the soup.")
+D("tuna-toast", "lunch", "Tuna and egg on toast",
+  [("Tonijn in water (tin, drained)", 205, 131), ("Ei", 55, 55), ("Volkorenbrood", 90, 48), ("Griekse yoghurt 5%", 50, 30), ("Komkommer", 150, 150), ("Tomaat", 150, 150), ("Olijfolie", 7, 1)],
+  icon="🐟", about="Tuna with yoghurt, lemon and herbs on warm toast. Nothing to cook but an egg.",
+  ahead="boil the eggs for lunch (8 minutes)")
+D("nocook", "lunch", "No-cook plate",
+  [("Ei", 110, 55), ("Hüttenkäse", 200, 100), ("Skyr 0%", 230, 150), ("Volkorenbrood", 50, 40), ("Tomaat", 250, 250)],
+  icon="🧺", about="Boiled eggs, cottage cheese, bread, tomatoes and a bowl of skyr. For a day when nobody cooks.")
+D("sandwich", "lunch", "Chicken sandwich, Tehran style",
+  [("Kipfilet", 220, 125), ("Volkorenbrood", 100, 65), ("Griekse yoghurt 5%", 50, 30), ("Tomaat", 150, 100), ("Sla", 100, 100), ("Komkommer", 100, 100), ("Olijfolie", 7, 4)],
+  fa="ساندویچ مرغ", icon="🥪", about="Shredded chicken, pickles, tomato and a yoghurt-mustard sauce in toasted bread.")
 D("zereshk-lunch", "lunch", "Zereshk polo ba morgh",
-  [("Kipfilet", 200, 115), ("Zilvervliesrijst (dry)", 60, 30), ("Berberis (zereshk)", 8, 5), ("Ui", 60, 40),
-   ("Tomatenpuree", 15, 10), ("Olijfolie", 7, 4), ("Sla", 150, 150), ("Skyr 0%", 100, 60), ("Komkommer", 80, 80)],
-  fa="زرشک‌پلو با مرغ", icon="🍚", about="The second portion of last night's pot: saffron chicken, barberries, rice.", family="zereshk", leftover=True)
-D("pizza-lunch", "lunch", "Homemade pizza",
-  [("Zelfrijzend bakmeel", 80, 50), ("Skyr 0%", 90, 55), ("Tomatenpuree", 25, 15), ("Mozzarella light", 75, 50),
-   ("Kipfilet", 120, 70), ("Paprika", 100, 70), ("Ui", 30, 20), ("Olijfolie", 3, 2), ("Sla", 100, 100)],
-  icon="🍕", about="A thin yoghurt-dough base, mozzarella, chicken, peppers.", family="pizza",
-  tip="Roll the dough thin and bake at 220 °C for about 12 minutes. Rocket on top after baking.")
+  [("Kipfilet", 220, 120), ("Basmati volkoren (dry)", 54, 32), ("Berberis (zereshk)", 8, 5), ("Ui", 60, 40), ("Tomatenpuree", 15, 10), ("Olijfolie", 5, 3), ("Griekse yoghurt 5%", 70, 50), ("Komkommer", 100, 100), ("Sla", 100, 100), ("Tomaat", 100, 100)],
+  fa="زرشک‌پلو با مرغ", icon="🍚", about="The second portion of last night's pot.", family="zereshk", leftover=True)
+D("pasta-lunch", "lunch", "Creamy chicken and mushroom pasta",
+  [("Volkoren pasta (dry)", 50, 35), ("Kipfilet", 170, 90), ("Champignons", 150, 100), ("Ui", 40, 30), ("Halfvolle melk", 120, 80),
+   ("Maizena", 6, 4), ("Parmezaan", 12, 8), ("Hüttenkäse", 60, 30), ("Olijfolie", 3, 2), ("Spinazie", 100, 80)],
+  icon="🍝", about="The second portion of last night's pan.", family="pasta", leftover=True)
+D("loobia-lunch", "lunch", "Loobia polo with chicken",
+  [("Kipfilet", 225, 120), ("Basmati volkoren (dry)", 50, 30), ("Sperziebonen", 200, 150), ("Ui", 50, 40), ("Tomatenpuree", 20, 15), ("Olijfolie", 5, 3), ("Griekse yoghurt 5%", 50, 30), ("Komkommer", 100, 100), ("Tomaat", 100, 100)],
+  fa="لوبیاپلو", icon="🍛", about="The second portion of last night's pot.", family="loobia", leftover=True)
 
-# ---------------------------------------------------------------- tea
-D("dates", "tea", "Dates, walnuts and dark chocolate",
-  [("Dadels", 30, 20), ("Walnoten", 12, 8), ("Pure chocolade 70%+", 10, 6)],
+# ---------------------------------------------------------------- tea   Alireza ~180 kcal, Ana ~125
+D("dates", "tea", "Dates and walnuts",
+  [("Dadels", 30, 20), ("Walnoten", 14, 10)],
   icon="🌰", about="With tea.")
-D("applepb", "tea", "Apple, peanut butter and dark chocolate",
-  [("Appel", 180, 150), ("Pindakaas 100%", 20, 12), ("Pure chocolade 70%+", 10, 6)],
+D("applepb", "tea", "Apple and peanut butter",
+  [("Appel", 180, 130), ("Pindakaas 100%", 14, 9)],
   icon="🍎", about="With tea.")
-D("dessert", "tea", "Weekend dessert",
-  budget=((250, 5, 1), (180, 4, 1)), icon="🍰", about="Ana's baking or bastani.", days=("Sunday",), tags=["treat"],
-  guide=["One portion, with tea.", "Ana's baking or bastani: whichever you look forward to most."])
+D("chocolate", "tea", "Dark chocolate and orange",
+  [("Pure chocolade 70%+", 25, 17), ("Sinaasappel", 80, 60)],
+  icon="🍫", about="The best bar you can find, slowly, with tea.")
+D("ardeh", "tea", "Tahini and honey on warm bread",
+  [("Volkorenbrood", 30, 20), ("Tahin", 12, 8), ("Honing", 12, 9)],
+  fa="ارده و عسل", icon="🍯", about="Ardeh-shireh, the quick way.")
+D("yoghurt-honey", "tea", "Yoghurt, honey and walnuts",
+  [("Griekse yoghurt 5%", 120, 80), ("Honing", 10, 8), ("Walnoten", 5, 4)],
+  icon="🥛", about="Thick yoghurt with a spoon of honey.")
+D("fruit-pistachio", "tea", "Pomegranate, orange and pistachios",
+  [("Granaatappelpitjes", 100, 70), ("Sinaasappel", 100, 70), ("Pistache", 9, 6)],
+  icon="🍊", about="A small bowl with tea.")
 
-# ---------------------------------------------------------------- dinner
+# ---------------------------------------------------------------- dinner   Alireza ~640 kcal, Ana ~400
 D("social", "dinner", "Social dinner",
   budget=((900, 40, 6), (550, 28, 4)), icon="🥂", about="Out, with friends, or a takeaway.", tags=["social"],
   guide=["One plate, with meat or fish on it.",
          "Then one dessert, or drinks. Drinks are every other week: Alireza 2, Ana 1.",
          "Vegetables and protein first.",
          "Breakfast and lunch were eaten as usual. Tomorrow is a normal day."])
-D("chelo", "dinner", "Chelo goosht",
-  [("Lamsbout mager", 150, 90), ("Zilvervliesrijst (dry)", 60, 30), ("Ui", 60, 40), ("Tomaat", 150, 120),
-   ("Tomatenpuree", 15, 10), ("Olijfolie", 6, 4), ("Komkommer", 100, 100), ("Sla", 100, 100)],
-  fa="چلو گوشت", icon="🍖", about="Slow-cooked lamb on saffron rice.", cook="sunday",
-  tip="Low heat, 1.5 to 2 hours. Halved tomatoes go in for the last 15 minutes.")
 D("zereshk", "dinner", "Zereshk polo ba morgh",
-  [("Kipfilet", 200, 115), ("Zilvervliesrijst (dry)", 60, 35), ("Berberis (zereshk)", 8, 5), ("Ui", 60, 40),
-   ("Tomatenpuree", 15, 10), ("Olijfolie", 7, 4), ("Sla", 150, 150), ("Skyr 0%", 100, 60), ("Komkommer", 80, 80)],
+  [("Kipfilet", 220, 120), ("Basmati volkoren (dry)", 54, 32), ("Berberis (zereshk)", 8, 5), ("Ui", 60, 40), ("Tomatenpuree", 15, 10), ("Olijfolie", 5, 3), ("Griekse yoghurt 5%", 70, 50), ("Komkommer", 100, 100), ("Sla", 100, 100), ("Tomaat", 100, 100)],
   fa="زرشک‌پلو با مرغ", icon="🍚", about="Saffron chicken, barberries, rice, mast-o-khiar.", family="zereshk",
   tip="Warm the barberries for one minute only, with a few drops of saffron water.")
-D("mahi", "dinner", "Sabzi polo ba mahi",
-  [("Zalmfilet ASC", 150, 100), ("Zilvervliesrijst (dry)", 55, 35), ("Verse kruiden", 60, 50), ("Olijfolie", 3, 2),
-   ("Sla", 150, 150), ("Tomaat", 100, 100)],
-  fa="سبزی‌پلو با ماهی", icon="🐟", about="Herb rice with salmon and lemon.",
-  tip="Salmon with turmeric, lemon and garlic: 8 minutes in the air fryer at 200 °C.")
+D("fesenjan", "dinner", "Fesenjan",
+  [("Kipfilet", 180, 100), ("Walnoten", 33, 20), ("Granaatappelmelasse", 18, 12), ("Ui", 50, 40), ("Basmati volkoren (dry)", 35, 20), ("Sla", 150, 150), ("Komkommer", 100, 100)],
+  fa="فسنجان", icon="🌰", about="Chicken in a dark walnut and pomegranate sauce, on saffron rice.",
+  tip="Toast the walnuts, grind them fine and simmer them alone for 30 minutes, until their oil rises. Then the chicken.")
 D("ghormeh", "dinner", "Ghormeh sabzi",
-  [("Runderpoulet mager", 140, 85), ("Kidneybonen (tin, drained)", 150, 100), ("Sabzi (ghormeh-kruiden)", 150, 120),
-   ("Ui", 50, 40), ("Olijfolie", 6, 5), ("Zilvervliesrijst (dry)", 45, 20), ("Sla", 150, 150)],
-  fa="قورمه‌سبزی", icon="🍲", about="The herb stew, with beef and kidney beans.", cook="sunday",
-  tip="Fry the herbs for 15 minutes until dark green. That is where the flavour comes from.")
-D("pizza", "dinner", "Homemade pizza",
-  [("Zelfrijzend bakmeel", 90, 55), ("Skyr 0%", 100, 60), ("Tomatenpuree", 25, 15), ("Mozzarella light", 75, 50),
-   ("Kipfilet", 100, 60), ("Paprika", 100, 70), ("Ui", 30, 20), ("Olijfolie", 3, 2), ("Sla", 150, 150)],
-  icon="🍕", about="A thin yoghurt-dough base, mozzarella, chicken, peppers.", family="pizza",
-  tip="Roll the dough thin and bake at 220 °C for about 12 minutes. Rocket on top after baking.")
+  [("Runderpoulet mager", 100, 60), ("Kidneybonen (tin, drained)", 150, 100), ("Sabzi (diepvries)", 150, 120), ("Ui", 40, 30), ("Olijfolie", 5, 3), ("Basmati volkoren (dry)", 45, 25), ("Griekse yoghurt 5%", 100, 60), ("Komkommer", 80, 80)],
+  fa="قورمه‌سبزی", icon="🍲", about="The herb stew, with beef, kidney beans and dried lime.",
+  tip="Fry the herbs until dark green; that is the flavour. Pressure cooker: 35 minutes.")
+D("chelo", "dinner", "Chelo goosht",
+  [("Lamsbout mager", 140, 85), ("Basmati volkoren (dry)", 50, 28), ("Ui", 60, 40), ("Tomaat", 150, 120), ("Tomatenpuree", 15, 10), ("Olijfolie", 3, 2), ("Griekse yoghurt 5%", 140, 80), ("Komkommer", 100, 100), ("Sla", 100, 100)],
+  fa="چلو گوشت", icon="🍖", about="Slow-cooked lamb on saffron rice, with mast-o-khiar.",
+  tip="Low heat for 1.5 to 2 hours, or 40 minutes in the pressure cooker.")
+D("gheymeh", "dinner", "Khoresht gheymeh",
+  [("Runderpoulet mager", 100, 60), ("Gele spliterwten (dry)", 40, 24), ("Aardappel", 70, 50), ("Ui", 50, 40), ("Tomatenpuree", 20, 15), ("Olijfolie", 4, 2), ("Basmati volkoren (dry)", 33, 20), ("Griekse yoghurt 5%", 140, 80), ("Komkommer", 80, 80)],
+  fa="خورشت قیمه", icon="🥘", about="Beef and split peas with dried lime and cinnamon, crisp potato sticks on top.",
+  tip="Cook the split peas apart for 10 minutes first, so they keep their shape. Potato sticks from the air fryer.")
+D("koobideh", "dinner", "Kabab koobideh",
+  [("Rundergehakt mager", 150, 90), ("Ui", 40, 30), ("Tomaat", 200, 150), ("Basmati volkoren (dry)", 40, 25), ("Griekse yoghurt 5%", 140, 80), ("Komkommer", 100, 100), ("Verse kruiden", 20, 20), ("Sla", 100, 100)],
+  fa="کباب کوبیده", icon="🍢", about="Or kabab tabei, in the pan. Grilled tomato, sumac, rice and a glass of doogh.",
+  tip="Grate the onion and squeeze it dry before it goes into the meat. Knead for 5 minutes.")
+D("jujeh", "dinner", "Jujeh kabab with quinoa",
+  [("Kipdijfilet", 200, 115), ("Quinoa (dry)", 40, 25), ("Ui", 50, 40), ("Griekse yoghurt 5%", 100, 60), ("Olijfolie", 2, 1), ("Komkommer", 80, 80), ("Tomaat", 150, 100), ("Sla", 100, 100)],
+  fa="جوجه‌کباب", icon="🍗", about="Saffron and lemon chicken thighs, grilled tomato, mast-o-khiar.",
+  ahead="marinate the jujeh (thighs, a spoon of the yoghurt, onion, saffron, lemon)",
+  tip="Air fryer, 15 minutes at 200 °C, turned once. Golden, not black.")
 D("steak", "dinner", "Steak night",
-  [("Kogelbiefstuk", 200, 110), ("Aardappel", 220, 120), ("Olijfolie", 6, 4), ("Broccoli", 250, 200),
-   ("Sla", 150, 150), ("Tomaat", 100, 100)],
-  icon="🥩", about="Steak, air-fryer potatoes, broccoli.",
-  tip="A very hot pan, 2 minutes a side, then rest for 5.")
-D("ash", "dinner", "Ash",
-  [("Gort (dry)", 40, 25), ("Rode linzen (dry)", 40, 25), ("Witte bonen (tin, drained)", 160, 105), ("Verse kruiden", 80, 60),
-   ("Spinazie (diepvries)", 70, 60), ("Ui", 60, 40), ("Olijfolie", 7, 4), ("Skyr 0%", 170, 110)],
-  fa="آش", icon="🍜", about="Thick herb, barley and bean soup, with mint and fried onion.", cook="sunday",
-  tip="Skyr goes on top in place of kashk.")
-D("mercimek", "dinner", "Red lentil soup",
-  [("Rode linzen (dry)", 70, 45), ("Ui", 50, 40), ("Wortel", 80, 60), ("Olijfolie", 6, 4), ("Tomatenpuree", 15, 10),
-   ("Skyr 0%", 200, 130), ("Iraans/Turks brood", 30, 15)],
-  icon="🥘", about="Mercimek: blended, with lemon, chili flakes and mint yoghurt.")
-D("adasi", "dinner", "Adasi",
-  [("Linzen (tin, drained)", 320, 210), ("Ui", 50, 40), ("Olijfolie", 6, 4), ("Skyr 0%", 200, 120), ("Komkommer", 150, 150)],
-  fa="عدسی", icon="🫘", about="Lentils with cumin and lemon. Fifteen minutes from the tin.",
-  tip="Mash a third of it. Finish with lemon or golpar.")
-D("chickpea", "dinner", "Chickpea bowl with chicken",
-  [("Kipfilet", 150, 90), ("Kikkererwten (tin, drained)", 160, 105), ("Spinazie", 165, 135), ("Tomaat", 150, 120),
-   ("Komkommer", 100, 100), ("Skyr 0%", 60, 40), ("Tahin", 10, 5), ("Olijfolie", 5, 3)],
-  icon="🥗", about="Warm chickpeas and spinach, spiced chicken, tahini-yoghurt dressing.")
+  [("Kogelbiefstuk", 150, 100), ("Aardappel", 290, 145), ("Olijfolie", 7, 4), ("Broccoli", 250, 200), ("Sla", 100, 100), ("Tomaat", 100, 100), ("Griekse yoghurt 5%", 60, 40)],
+  icon="🥩", about="Steak, air-fryer potatoes with a garlic and herb dip, broccoli.",
+  tip="Dry it, salt it, a very hot pan, 2 minutes a side, then rest for 5.")
+D("burger", "dinner", "Homemade burger",
+  [("Rundergehakt mager", 100, 65), ("Volkorenbrood", 80, 50), ("Mozzarella light", 50, 30), ("Aardappel", 90, 40), ("Tomaat", 100, 100), ("Sla", 150, 150), ("Ui", 30, 20), ("Griekse yoghurt 5%", 50, 30), ("Olijfolie", 2, 1)],
+  icon="🍔", about="On toasted sourdough with melted mozzarella and pickles, potato wedges and a big salad.",
+  tip="Only salt and pepper in the meat. Press a dimple in the middle so it stays flat.")
+D("pasta", "dinner", "Creamy chicken and mushroom pasta",
+  [("Volkoren pasta (dry)", 50, 35), ("Kipfilet", 170, 90), ("Champignons", 150, 100), ("Ui", 40, 30), ("Halfvolle melk", 120, 80),
+   ("Maizena", 6, 4), ("Parmezaan", 12, 8), ("Hüttenkäse", 60, 30), ("Olijfolie", 3, 2), ("Spinazie", 100, 80)],
+  icon="🍝", about="A sauce that really thickens, with parmesan and nutmeg.", family="pasta",
+  tip="Brown the mushrooms in a dry pan first. Parmesan goes in off the heat.")
+D("pizza", "dinner", "Homemade pizza",
+  [("Zelfrijzend bakmeel", 72, 44), ("Griekse yoghurt 5%", 72, 44), ("Tomatenpuree", 25, 15), ("Mozzarella light", 65, 40), ("Kipfilet", 95, 58), ("Paprika", 100, 70), ("Champignons", 80, 60), ("Ui", 30, 20), ("Olijfolie", 2, 1), ("Sla", 100, 100)],
+  icon="🍕", about="A thin yoghurt-dough base, mozzarella, chicken, peppers and mushrooms.",
+  tip="Roll the dough thin and bake as hot as the oven goes. Rocket on top after baking.")
+D("tacos", "dinner", "Chicken tacos",
+  [("Kipfilet", 150, 90), ("Tarwebloem", 50, 30), ("Kidneybonen (tin, drained)", 150, 100), ("Paprika", 80, 60), ("Ui", 40, 30), ("Tomaat", 150, 100), ("Sla", 80, 80), ("Griekse yoghurt 5%", 40, 30), ("Olijfolie", 5, 2)],
+  icon="🌮", about="Soft homemade tortillas, smoky chicken, beans, fresh salsa and a lime-yoghurt sauce.",
+  tip="Tortillas: the flour, a pinch of salt, the oil and warm water. Rest 15 minutes, roll thin, 1 minute a side in a dry hot pan.")
+D("mahi", "dinner", "Sabzi polo ba mahi",
+  [("Zalm, zeebaars of dorade", 205, 120), ("Basmati volkoren (dry)", 48, 30), ("Sabzi (diepvries)", 80, 60), ("Olijfolie", 3, 2), ("Sla", 100, 100), ("Tomaat", 100, 100)],
+  fa="سبزی‌پلو با ماهی", icon="🐟", about="Herb rice with the best fish of the day: sea bass, sea bream or salmon.",
+  tip="Turmeric, lemon and garlic on the fish. Skin side down in a hot pan until crisp, then one minute on the other side.")
+D("fish-chips", "dinner", "White fish with crisp potatoes",
+  [("Witvis (kabeljauw, heek, schelvis)", 260, 160), ("Aardappel", 330, 200), ("Olijfolie", 12, 7), ("Tarwebloem", 10, 6),
+   ("Sla", 100, 100), ("Komkommer", 100, 100)],
+  icon="🍋", about="Cod, hake or haddock in a thin golden crust, air-fryer potatoes, lemon, capers and dill.",
+  tip="Dust the fish with the flour only just before it goes into the pan.")
+D("tuna-pasta", "dinner", "Pasta with tuna, tomato and lemon",
+  [("Tonijn in water (tin, drained)", 200, 136), ("Volkoren pasta (dry)", 68, 35), ("Passata", 300, 200), ("Ui", 40, 30), ("Olijfolie", 8, 5), ("Sla", 150, 150)],
+  icon="🍝", about="From the cupboard in 15 minutes: garlic, chili, capers, parsley and lemon.",
+  tip="The tuna goes in at the very end, only to warm through.")
+D("hummus", "dinner", "Hummus plate with spiced chicken",
+  [("Kipfilet", 160, 90), ("Kikkererwten (tin, drained)", 160, 105), ("Tahin", 12, 6), ("Volkorenbrood", 40, 25),
+   ("Tomaat", 150, 100), ("Komkommer", 100, 100), ("Sla", 100, 100), ("Olijfolie", 6, 3)],
+  icon="🧆", about="Warm hummus from the tin, chicken with cumin and paprika, salad and bread.",
+  tip="Blend the chickpeas warm with the tahini, lemon, garlic and two spoons of ice water. Smoother than any tub.")
+D("mercimek", "dinner", "Red lentil soup with lemon chicken",
+  [("Rode linzen (dry)", 65, 42), ("Kipfilet", 150, 85), ("Ui", 50, 40), ("Wortel", 80, 60), ("Tomatenpuree", 15, 10), ("Olijfolie", 6, 4), ("Volkorenbrood", 40, 25), ("Griekse yoghurt 5%", 40, 25)],
+  icon="🥣", about="Mercimek: blended, with lemon, chili flakes and mint yoghurt. Chicken on top.")
+D("loobia", "dinner", "Loobia polo with chicken",
+  [("Kipfilet", 225, 120), ("Basmati volkoren (dry)", 50, 30), ("Sperziebonen", 200, 150), ("Ui", 50, 40), ("Tomatenpuree", 20, 15), ("Olijfolie", 5, 3), ("Griekse yoghurt 5%", 50, 30), ("Komkommer", 100, 100), ("Tomaat", 100, 100)],
+  fa="لوبیاپلو", icon="🍛", about="Green bean and tomato rice with cinnamon, salad shirazi and yoghurt.", family="loobia",
+  tip="Steam the rice on a low flame with a cloth under the lid for 30 minutes.")
 
-# ---------------------------------------------------------------- TV snack
-D("saffron", "tv", "Frozen saffron skyr",
-  [("Skyr 0%", 250, 150), ("Honing", 10, 6), ("Pistache", 5, 3)],
-  icon="🍨", about="Bastani-style, with rose water and pistachio.", tags=["skyr"],
-  tip="Into the freezer about 2 hours before. Stir once.")
+# ---------------------------------------------------------------- TV snack   Alireza ~240 kcal, Ana ~170
+D("icecream", "tv", "Bastani, the quick way",
+  [("Roomijs vanille", 85, 58), ("Pistache", 5, 4)],
+  fa="بستنی", icon="🍨", about="Real vanilla ice cream with pistachios, a pinch of saffron and a drop of rose water.",
+  tip="Weigh it into a small bowl and put the tub back before you sit down.")
+D("chips", "tv", "Crisp potato chips with mast-o-musir",
+  [("Aardappel", 190, 130), ("Olijfolie", 5, 4), ("Griekse yoghurt 5%", 45, 30)],
+  fa="چیپس و ماست موسیر", icon="🥔", about="Thin potato slices from the air fryer, with the yoghurt and shallot dip.",
+  tip="Slice 2 mm thin, rinse, dry very well. 160 °C for about 15 minutes, shaken often. Salt after.")
 D("popcorn", "tv", "Popcorn",
-  [("Popcornmais", 40, 30), ("Olijfolie", 4, 3)],
-  icon="🍿", about="From the pan, with salt or cinnamon.")
+  [("Popcornmais", 55, 39), ("Olijfolie", 5, 3)],
+  icon="🍿", about="A big bowl from the pan, with salt or cinnamon.")
+D("chickpeas", "tv", "Crunchy chickpeas",
+  [("Kikkererwten (tin, drained)", 160, 105), ("Olijfolie", 5, 5)],
+  icon="🫘", about="Salty and crisp from the air fryer, with paprika or golpar.",
+  tip="Dry them very well. 200 °C for 15 minutes, shaken twice. Spices after.")
+D("hummus-dip", "tv", "Hummus with cucumber",
+  [("Kikkererwten (tin, drained)", 160, 105), ("Tahin", 6, 4), ("Komkommer", 100, 100)],
+  icon="🥒", about="Blended in two minutes, with lemon, garlic and paprika. Cucumber to scoop.")
+D("saffron", "tv", "Frozen saffron skyr",
+  [("Skyr 0%", 250, 170), ("Honing", 15, 11), ("Pistache", 7, 5)],
+  icon="🍧", about="Bastani-style, with rose water and pistachio.",
+  tip="Into the freezer about 2 hours before. Stir once.")
 D("fruit", "tv", "Orange and pomegranate",
-  [("Sinaasappel", 150, 120), ("Granaatappelpitjes", 100, 80)],
-  icon="🍊", about="A fruit bowl with tea.")
+  [("Sinaasappel", 200, 150), ("Granaatappelpitjes", 120, 75), ("Pistache", 8, 6)],
+  icon="🍊", about="A fruit bowl with pistachios and tea.")
+D("dessert", "tv", "Sunday dessert",
+  budget=((250, 5, 1), (180, 4, 1)), icon="🍰", about="Ana's baking, a pastry from a good baker, or bastani from the Iranian shop.",
+  days=("Sunday",), tags=["treat"],
+  guide=["One piece, something special.", "A large pastry is one to share."])
