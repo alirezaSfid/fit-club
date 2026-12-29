@@ -14,4 +14,4 @@ document to whoever knows its code, and nothing else:
 
 What is stored there: dish picks, shopping ticks, "had it" ticks and the kind of day moved (circuit or walk). No names, weights or other details.
 """
-SYNC_URL = ""
+SYNC_URL = "https://our-table-e3ae9-default-rtdb.europe-west1.firebasedatabase.app"
